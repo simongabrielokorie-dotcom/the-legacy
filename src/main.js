@@ -62,6 +62,11 @@ function choose(c,button){
  apply(delta);state.day++;
  $("day-label").textContent="DAY "+String(state.day).padStart(2,"0");
  state.last=result;
+ if(state.place==="gym" && (c.t.includes("workout") || c.t.includes("Ask coach")))state.flags.coachTrust=true;
+ if(state.place==="school" && c.t.includes("connect"))state.flags.amaraFriend=true;
+ if(state.place==="court" && c.t.includes("Join the run") && stats.skill>=68)state.flags.malikRespect=true;
+ if(state.place==="park" && c.t.includes("Check in"))state.flags.jayBond=true;
+ showNPC(state.place);
  saveGame();
  $("feedback").textContent=result+"  Your attributes have been updated.";
  document.querySelectorAll(".choice-btn").forEach(b=>b.disabled=true);
