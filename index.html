@@ -6,10 +6,10 @@
 <title>The Legacy — Your Story</title><link rel="stylesheet" href="style.css">
 </head>
 <body><div class="app">
-<header class="topbar"><a class="brand" href="./"><span class="brand-icon">L</span><span>THE <b>LEGACY</b></span></a><div class="day-pill"><span>SEASON 1</span><strong id="day-label">DAY 01</strong></div><span class="save-status" id="save-status">● SAVED LOCALLY</span><button class="menu-btn" id="profile-btn">PLAYER</button></header>
+<header class="topbar"><a class="brand" href="./"><span class="brand-icon">L</span><span>THE <b>LEGACY</b></span></a><div class="day-pill"><span>SEASON 1</span><strong id="day-label">DAY 01</strong></div><span class="save-status" id="save-status">● SAVED LOCALLY</span><button class="menu-btn map-jump" id="map-jump">MAP</button><button class="menu-btn" id="profile-btn">PLAYER</button></header>
 <main><section class="world-section">
 <div class="section-head"><div><p class="eyebrow">YOUR WORLD · 9 LOCATIONS</p><h1>Southside District</h1></div><span class="weather">☀ CLEAR · 18°C</span></div>
-<div class="map-frame"><svg id="world-map" viewBox="0 0 900 500" role="img" aria-label="Expanded illustrated open-world map of Southside District with nine explorable locations">
+<div class="current-location" aria-live="polite"><span class="location-dot"></span><div><small>CURRENT LOCATION</small><strong id="current-location-name">Your Apartment</strong></div><span class="here-tag">YOU ARE HERE</span></div><div class="map-frame" id="map-frame"><svg id="world-map" viewBox="0 0 900 500" role="img" aria-label="Expanded illustrated open-world map of Southside District with nine explorable locations">
 <defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#30434a" stroke-width="1"/></pattern></defs>
 <rect width="900" height="500" fill="#192d31"/><rect width="900" height="500" fill="url(#grid)" opacity=".55"/>
 <path d="M-20 390C130 330 210 445 350 370S620 310 920 390" fill="none" stroke="#456b70" stroke-width="58"/><path d="M-20 390C130 330 210 445 350 370S620 310 920 390" fill="none" stroke="#91aaa1" stroke-width="2" stroke-dasharray="13 12" opacity=".7"/>
