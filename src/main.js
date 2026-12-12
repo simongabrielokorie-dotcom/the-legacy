@@ -39,7 +39,7 @@ function apply(delta){
  saveGame();
 }
 function setPlace(place){
- state.place=place;state.visited[place]=true;
+ state.place=place;state.visited[place]=true;saveGame();
  document.querySelectorAll(".map-pin").forEach(n=>n.classList.toggle("active",n.dataset.place===place));
  document.querySelectorAll(".location-chip").forEach(n=>n.classList.toggle("selected",n.dataset.place===place));
  const p=places[place];$("place-type").textContent=p.name.toUpperCase()+" · "+p.time;$("scene-title").textContent=p.title;$("scene-badge").textContent=p.badge;$("story-text").textContent=p.text;
