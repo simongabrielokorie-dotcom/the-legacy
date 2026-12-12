@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#081426">
+  <meta name="description" content="The Legacy — build your basketball story, one possession at a time.">
+  <title>The Legacy — Basketball Career</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+</head>
+<body>
+  <main id="game-shell">
+    <header class="topbar">
+      <a class="brand" href="./"><span class="brand-mark">L</span><span>THE <b>LEGACY</b></span></a>
+      <span class="build-tag">FIRST COURT BUILD</span>
+    </header>
+    <section id="game-container" aria-label="The Legacy basketball game"></section>
+    <section class="mobile-controls" aria-label="Touch controls">
+      <div class="dpad">
+        <button data-dir="up" aria-label="Move up">▲</button>
+        <div><button data-dir="left" aria-label="Move left">◀</button><button data-dir="down" aria-label="Move down">▼</button><button data-dir="right" aria-label="Move right">▶</button></div>
+      </div>
+      <button id="shoot-button">SHOOT</button>
+    </section>
+    <footer><span>MOVE TO CREATE SPACE</span><span>GET TO YOUR SPOT · LET IT FLY</span></footer>
+  </main>
+  <script src="src/main.js"></script>
+</body>
+</html>
