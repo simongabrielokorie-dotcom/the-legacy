@@ -1,0 +1,12 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const html=readFileSync("index.html","utf8");
+const js=readFileSync("src/main.js","utf8");
+const css=readFileSync("style.css","utf8");
+assert.doesNotThrow(()=>new Function(js),"main.js must parse");
+for(const id of ["menu-screen","creator-screen","game-screen","menu-new","menu-continue","menu-saves","creator-form","world-view","secondary-view","modal-root","toast","hud-clock","choice-list","npc-dialogue","save-btn","map-btn","calendar-btn","phone-btn"]) {
+  assert.match(html,new RegExp('id=["\\']'+id+'["\\']'),"missing required UI element: "+id);
+}
+for(const token of ["function checkOpportunities","function makeSocialPost","function recruitmentScore","function matchTurn","function saveMenu","function exportBackup","function importBackup"]) assert.ok(js.includes(token),"missing game system: "+token);
+assert.ok(css.includes("@media(max-width:600px)"),"mobile layout rules missing");
+console.log("The Legacy smoke checks passed.");
