@@ -1,33 +1,21 @@
-# The Legacy 🏀
+# THE LEGACY
 
-**The Legacy** is an open-world, choice-based basketball life RPG. It is not a shooting-mechanics game. The core experience is exploring a living world, meeting people, making decisions, and watching player attributes and relationships shape what happens next.
+The Legacy is a choice-driven basketball and life RPG. It is not a basketball arcade or shooting-mechanics game. The player creates the protagonist and shapes a life through choices, relationships, time, resources, basketball and education.
 
-## Current build: Southside Story Prototype
+## Rebuilt playable foundation
+- Main menu, character creation and up to five local save slots.
+- Save, autosave, continue, load, rename and delete save files.
+- Name, country, birthday, calculated age and five starting archetypes.
+- Separate basketball attributes: shooting, finishing, passing, defense, skill/flair and stamina.
+- Life stats and resources: academics, fitness, confidence, discipline, energy, cash, fame, reputation and legacy.
+- Nine district locations with travel time, contextual activities and character interactions.
+- Daily clock and calendar; activities, travel, school, work, training and rest consume time.
+- Choice-based pickup basketball match simulation. No shooting controls or arcade mechanics.
+- Individual relationships, NPC memories, messages, player profile, career and people panels.
+- Responsive redesigned interface for mobile and desktop.
 
-- Illustrated district map with explorable locations.
-- Story scenes and multiple choices at each location.
-- Player attributes: basketball, academics, fitness, confidence, discipline and relationships.
-- Choices change stats, energy, cash and reputation.
-- Attribute checks can change the outcome of an event.
-- Responsive layout designed for mobile and desktop.
+## Save files
+Progress is stored locally in the browser on the device where the game is played. Up to five player stories can be kept. Use SAVE to manage slots. Clearing browser site data can erase local saves; cloud sync and export are future priorities.
 
-## Core direction
-
-The game is driven by choices and systems:
-- Explore places around the city and unlock events.
-- Choose how to spend time: training, school, social life, recovery and more.
-- Stats determine available options, success checks, consequences and opportunities.
-- Build a basketball career while managing life outside the court.
-
-## Planned roadmap
-
-1. Expand the open world with more places, characters and time-based events.
-2. Build deeper stat checks, branching dialogue and consequences.
-3. Add player creation, background, position and archetypes.
-4. Build the high-school career, teams, seasons, games and recruitment.
-5. Add relationships, money, education, lifestyle and long-term decisions.
-6. Develop college and national-team expansions.
-
-The high-school story is planned as the free foundation. No ads are planned.
-
-*Early prototype — the current map and story choices demonstrate the intended game direction.*
+## Honest scope
+This is a playable systems foundation, not the finished full-scale game in GAME_DESIGN.md. Full branching story arcs, complete school timetable and grades, robust NPC schedules, injuries, social media posting, expanded cities, college/pro careers and retirement remain future development. The current build connects the first core loop without pretending later systems are complete.
