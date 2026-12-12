@@ -1,6 +1,13 @@
 (() => {
-const stats={skill:62,academics:55,fitness:68,confidence:50,discipline:60,relationships:45};
-const state={day:1,place:"home",cash:45,energy:82,rep:10,level:1,visited:{home:true},flags:{},last:"Your decisions shape your attributes, opportunities and story."};
+const SAVE_KEY="the-legacy-save-v1";
+const defaults={stats:{skill:62,academics:55,fitness:68,confidence:50,discipline:60,relationships:45},state:{day:1,place:"home",cash:45,energy:82,rep:10,level:1,visited:{home:true},flags:{},last:"Your decisions shape your attributes, opportunities and story."}};
+let saved=null;
+try{saved=JSON.parse(localStorage.getItem(SAVE_KEY)||"null")}catch(e){saved=null}
+const stats={...defaults.stats,...(saved?.stats||{})};
+const state={...defaults.state,...(saved?.state||{})};
+function saveGame(){
+ try{localStorage.setItem(SAVE_KEY,JSON.stringify({stats,state}));const badge=$("save-status");if(badge)badge.textContent="● GAME SAVED";}catch(e){const badge=$("save-status");if(badge)badge.textContent="● SAVE UNAVAILABLE";}
+}
 const places={
 home:{name:"Your Apartment",badge:"HOME",time:"08:00",title:"A new day",text:"Morning light cuts through the blinds. Your phone buzzes: coach wants everyone at training later. You have a full day ahead. How will you spend it?",art:"home"},
 gym:{name:"The Cage Gym",badge:"TRAINING",time:"10:30",title:"Earn your minutes",text:"The gym smells like rubber and floor polish. Coach is watching the workout. A few teammates are already getting shots up. This is a chance to make an impression.",art:"gym"},
@@ -29,6 +36,7 @@ function apply(delta){
  for(const [k,v] of Object.entries(delta)){if(k in stats)stats[k]=clamp(stats[k]+v);else if(k==="energy")state.energy=clamp(state.energy+v);else if(k==="cash")state.cash=Math.max(0,state.cash+v);else if(k==="rep")state.rep=Math.max(0,state.rep+v);}
  state.level=1+Math.floor((state.rep+Object.values(stats).reduce((a,b)=>a+b,0)-360)/45);
  state.level=Math.max(1,state.level);
+ saveGame();
 }
 function setPlace(place){
  state.place=place;state.visited[place]=true;
@@ -52,6 +60,7 @@ function choose(c,button){
  apply(delta);state.day++;
  $("day-label").textContent="DAY "+String(state.day).padStart(2,"0");
  state.last=result;
+ saveGame();
  $("feedback").textContent=result+"  Your attributes have been updated.";
  document.querySelectorAll(".choice-btn").forEach(b=>b.disabled=true);
  const next=document.createElement("button");next.className="choice-btn";next.type="button";next.innerHTML="<div>Continue exploring</div><span>CHOOSE NEXT LOCATION →</span>";next.addEventListener("click",()=>{state.energy=clamp(state.energy+2);setPlace(state.place);$("feedback").textContent=state.last;});
@@ -63,5 +72,5 @@ document.querySelectorAll("[data-place]").forEach(el=>{
  if(el.classList.contains("map-pin"))el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go();}});
 });
 $("profile-btn").addEventListener("click",()=>{$("feedback").textContent="Rookie · Southside District · Your career is shaped by your choices. Keep exploring to build your attributes and reputation.";});
-renderStats();setPlace("home");
+renderStats();setPlace(state.place in places?state.place:"home");$("day-label").textContent="DAY "+String(state.day).padStart(2,"0");$("feedback").textContent=state.last;saveGame();
 })();
