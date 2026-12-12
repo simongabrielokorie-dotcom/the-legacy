@@ -5,52 +5,33 @@
 <meta name="theme-color" content="#101a22"><meta name="description" content="The Legacy — an open-world basketball life RPG shaped by your choices.">
 <title>The Legacy — Your Story</title><link rel="stylesheet" href="style.css">
 </head>
-<body>
-<div class="app">
+<body><div class="app">
 <header class="topbar"><a class="brand" href="./"><span class="brand-icon">L</span><span>THE <b>LEGACY</b></span></a><div class="day-pill"><span>SEASON 1</span><strong id="day-label">DAY 01</strong></div><span class="save-status" id="save-status">● SAVED LOCALLY</span><button class="menu-btn" id="profile-btn">PLAYER</button></header>
-<main>
-<section class="world-section">
-<div class="section-head"><div><p class="eyebrow">YOUR WORLD</p><h1>Southside District</h1></div><span class="weather">☀ CLEAR · 18°C</span></div>
-<div class="map-frame">
-<svg id="world-map" viewBox="0 0 760 390" role="img" aria-label="Illustrated open-world map of Southside District">
+<main><section class="world-section">
+<div class="section-head"><div><p class="eyebrow">YOUR WORLD · 9 LOCATIONS</p><h1>Southside District</h1></div><span class="weather">☀ CLEAR · 18°C</span></div>
+<div class="map-frame"><svg id="world-map" viewBox="0 0 900 500" role="img" aria-label="Expanded illustrated open-world map of Southside District with nine explorable locations">
 <defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#30434a" stroke-width="1"/></pattern></defs>
-<rect width="760" height="390" fill="#192d31"/><rect width="760" height="390" fill="url(#grid)" opacity=".55"/>
-<path d="M-20 305 C120 260 155 350 280 295 S470 235 790 300" fill="none" stroke="#456b70" stroke-width="46"/><path d="M-20 305 C120 260 155 350 280 295 S470 235 790 300" fill="none" stroke="#91aaa1" stroke-width="2" stroke-dasharray="13 12" opacity=".7"/>
-<path d="M90 -10L160 400M410 -10L360 400M650 -10L600 400" stroke="#52605a" stroke-width="24" opacity=".65"/><path d="M90 -10L160 400M410 -10L360 400M650 -10L600 400" stroke="#b6b09b" stroke-width="1.5" stroke-dasharray="8 10" opacity=".65"/>
-<g fill="#314b43" stroke="#587064" stroke-width="2"><rect x="22" y="24" width="130" height="75" rx="8"/><rect x="185" y="20" width="172" height="80" rx="8"/><rect x="450" y="20" width="170" height="92" rx="8"/><rect x="35" y="155" width="105" height="80" rx="8"/><rect x="200" y="145" width="130" height="88" rx="8"/><rect x="470" y="150" width="105" height="75" rx="8"/><rect x="630" y="155" width="105" height="90" rx="8"/><rect x="205" y="320" width="120" height="58" rx="8"/><rect x="470" y="320" width="160" height="58" rx="8"/></g>
-<g fill="#779078" opacity=".7"><circle cx="390" cy="170" r="32"/><circle cx="425" cy="185" r="22"/><circle cx="390" cy="220" r="18"/><circle cx="680" cy="65" r="18"/><circle cx="700" cy="95" r="13"/></g>
+<rect width="900" height="500" fill="#192d31"/><rect width="900" height="500" fill="url(#grid)" opacity=".55"/>
+<path d="M-20 390C130 330 210 445 350 370S620 310 920 390" fill="none" stroke="#456b70" stroke-width="58"/><path d="M-20 390C130 330 210 445 350 370S620 310 920 390" fill="none" stroke="#91aaa1" stroke-width="2" stroke-dasharray="13 12" opacity=".7"/>
+<path d="M110 -10L185 510M350 -10L320 510M590 -10L620 510M805 -10L760 510" stroke="#52605a" stroke-width="25" opacity=".65"/><path d="M110 -10L185 510M350 -10L320 510M590 -10L620 510M805 -10L760 510" stroke="#b6b09b" stroke-width="1.5" stroke-dasharray="8 10" opacity=".65"/>
+<g fill="#314b43" stroke="#587064" stroke-width="2"><rect x="18" y="24" width="130" height="75" rx="8"/><rect x="195" y="20" width="145" height="85" rx="8"/><rect x="405" y="20" width="155" height="90" rx="8"/><rect x="660" y="22" width="185" height="95" rx="8"/><rect x="25" y="165" width="120" height="100" rx="8"/><rect x="205" y="155" width="135" height="95" rx="8"/><rect x="430" y="160" width="130" height="90" rx="8"/><rect x="680" y="165" width="165" height="95" rx="8"/><rect x="35" y="300" width="130" height="65" rx="8"/><rect x="235" y="300" width="125" height="65" rx="8"/><rect x="470" y="300" width="145" height="65" rx="8"/><rect x="700" y="300" width="145" height="65" rx="8"/></g>
+<g fill="#779078" opacity=".7"><circle cx="385" cy="145" r="38"/><circle cx="420" cy="165" r="25"/><circle cx="390" cy="205" r="20"/><circle cx="630" cy="70" r="24"/><circle cx="655" cy="105" r="17"/><circle cx="150" cy="280" r="20"/><circle cx="650" cy="280" r="22"/></g>
 <g id="location-markers">
-<g class="map-pin active" data-place="home" tabindex="0" role="button" aria-label="Go to Home" transform="translate(95 120)"><circle r="23"/><text y="6">⌂</text><text class="pin-label" y="43">HOME</text></g>
-<g class="map-pin" data-place="gym" tabindex="0" role="button" aria-label="Go to The Cage Gym" transform="translate(270 190)"><circle r="23"/><text y="6">▣</text><text class="pin-label" y="43">THE CAGE</text></g>
-<g class="map-pin" data-place="school" tabindex="0" role="button" aria-label="Go to School" transform="translate(530 75)"><circle r="23"/><text y="6">▤</text><text class="pin-label" y="43">SCHOOL</text></g>
-<g class="map-pin" data-place="park" tabindex="0" role="button" aria-label="Go to Riverside Park" transform="translate(665 285)"><circle r="23"/><text y="6">♧</text><text class="pin-label" y="43">RIVERSIDE</text></g>
-<g class="map-pin" data-place="court" tabindex="0" role="button" aria-label="Go to Outdoor Court" transform="translate(400 285)"><circle r="23"/><text y="6">🏀</text><text class="pin-label" y="43">OUTDOOR COURT</text></g>
-</g>
-<text x="22" y="370" fill="#9db0a4" font-size="10" letter-spacing="2">SOUTHSIDE · EXPLORE YOUR CITY</text>
-</svg>
-<div class="map-hint">TAP A LOCATION TO TRAVEL</div>
-</div>
-<nav class="location-strip" aria-label="Locations"><button class="location-chip selected" data-place="home">⌂ Home</button><button class="location-chip" data-place="gym">▣ The Cage</button><button class="location-chip" data-place="school">▤ School</button><button class="location-chip" data-place="court">🏀 Court</button><button class="location-chip" data-place="park">♧ Riverside</button></nav>
+<g class="map-pin active" data-place="home" tabindex="0" role="button" aria-label="Go to Home" transform="translate(82 125)"><circle r="23"/><text y="6">⌂</text><text class="pin-label" y="43">HOME</text></g>
+<g class="map-pin" data-place="gym" tabindex="0" role="button" aria-label="Go to The Cage Gym" transform="translate(275 205)"><circle r="23"/><text y="6">▣</text><text class="pin-label" y="43">THE CAGE</text></g>
+<g class="map-pin" data-place="school" tabindex="0" role="button" aria-label="Go to School" transform="translate(490 125)"><circle r="23"/><text y="6">▤</text><text class="pin-label" y="43">SCHOOL</text></g>
+<g class="map-pin" data-place="park" tabindex="0" role="button" aria-label="Go to Riverside Park" transform="translate(790 415)"><circle r="23"/><text y="6">♧</text><text class="pin-label" y="43">RIVERSIDE</text></g>
+<g class="map-pin" data-place="court" tabindex="0" role="button" aria-label="Go to Outdoor Court" transform="translate(420 390)"><circle r="23"/><text y="6">🏀</text><text class="pin-label" y="43">COURTS</text></g>
+<g class="map-pin" data-place="downtown" tabindex="0" role="button" aria-label="Go to Downtown" transform="translate(790 145)"><circle r="23"/><text y="6">⌂</text><text class="pin-label" y="43">DOWNTOWN</text></g>
+<g class="map-pin" data-place="rec" tabindex="0" role="button" aria-label="Go to Community Centre" transform="translate(175 300)"><circle r="23"/><text y="6">✚</text><text class="pin-label" y="43">COMMUNITY</text></g>
+<g class="map-pin" data-place="plaza" tabindex="0" role="button" aria-label="Go to Market Square" transform="translate(610 300)"><circle r="23"/><text y="6">◇</text><text class="pin-label" y="43">MARKET</text></g>
+<g class="map-pin" data-place="waterfront" tabindex="0" role="button" aria-label="Go to Old Waterfront" transform="translate(85 430)"><circle r="23"/><text y="6">≈</text><text class="pin-label" y="43">WATERFRONT</text></g>
+</g><text x="22" y="480" fill="#9db0a4" font-size="10" letter-spacing="2">SOUTHSIDE DISTRICT · 9 PLACES TO DISCOVER</text></svg><div class="map-hint">TAP A LOCATION TO TRAVEL</div></div>
+<nav class="location-strip" aria-label="Locations"><button class="location-chip selected" data-place="home">⌂ Home</button><button class="location-chip" data-place="gym">▣ The Cage</button><button class="location-chip" data-place="school">▤ School</button><button class="location-chip" data-place="court">🏀 Courts</button><button class="location-chip" data-place="park">♧ Riverside</button><button class="location-chip" data-place="downtown">Downtown</button><button class="location-chip" data-place="rec">Community</button><button class="location-chip" data-place="plaza">Market</button><button class="location-chip" data-place="waterfront">Waterfront</button></nav>
 </section>
-<section class="story-layout">
-<article class="story-card">
-<div class="story-top"><div><p class="eyebrow" id="place-type">YOUR APARTMENT · 08:00</p><h2 id="scene-title">A new day</h2></div><span class="scene-badge" id="scene-badge">HOME</span></div>
+<section class="story-layout"><article class="story-card"><div class="story-top"><div><p class="eyebrow" id="place-type">YOUR APARTMENT · 08:00</p><h2 id="scene-title">A new day</h2></div><span class="scene-badge" id="scene-badge">HOME</span></div>
 <div class="scene-art" id="scene-art" aria-hidden="true"><div class="sun"></div><div class="building b1"></div><div class="building b2"></div><div class="window w1"></div><div class="window w2"></div><div class="floor"></div><div class="silhouette"></div></div>
 <div class="npc-stage" id="npc-stage" hidden><div class="npc-portrait" id="npc-portrait"></div><div><small id="npc-role">CHARACTER</small><h3 id="npc-name">Name</h3><p id="npc-dialogue"></p></div></div>
-<p class="story-text" id="story-text" aria-live="polite">Morning light cuts through the blinds. Your phone buzzes: coach wants everyone at training later. You have a full day ahead. How will you spend it?</p>
-<div class="choice-list" id="choices"></div>
-<div class="feedback" id="feedback" aria-live="polite">Your decisions shape your attributes, opportunities and story.</div>
-</article>
-<aside class="player-card">
-<div class="player-heading"><div><p class="eyebrow">PLAYER PROFILE</p><h2 id="player-name">Rookie</h2></div><span class="level">LVL <b id="level">1</b></span></div>
-<div class="overall"><strong id="overall">62</strong><span>OVERALL</span><small id="mood">READY FOR THE DAY</small></div>
-<div class="stat-list" id="stat-list"></div>
-<div class="divider"></div>
-<div class="resources"><div><span>◈ CASH</span><b id="cash">€45</b></div><div><span>⚡ ENERGY</span><b id="energy">82/100</b></div><div><span>✦ REPUTATION</span><b id="rep">10</b></div></div>
-<div class="player-note">Your attributes influence checks, dialogue, access and outcomes. Choices can open doors — or close them.</div>
-</aside>
-</section>
-</main>
-<footer><span>THE LEGACY · EARLY STORY BUILD</span><span>YOUR LIFE. YOUR CALL.</span></footer>
-</div><script src="src/main.js"></script>
-</body></html>
+<p class="story-text" id="story-text" aria-live="polite">Morning light cuts through the blinds.</p><div class="choice-list" id="choices"></div><div class="feedback" id="feedback" aria-live="polite">Your decisions shape your attributes, opportunities and story.</div></article>
+<aside class="player-card"><div class="player-heading"><div><p class="eyebrow">PLAYER PROFILE</p><h2 id="player-name">Rookie</h2></div><span class="level">LVL <b id="level">1</b></span></div><div class="overall"><strong id="overall">62</strong><span>OVERALL</span><small id="mood">READY FOR THE DAY</small></div><div class="stat-list" id="stat-list"></div><div class="divider"></div><div class="resources"><div><span>◈ CASH</span><b id="cash">€45</b></div><div><span>⚡ ENERGY</span><b id="energy">82/100</b></div><div><span>✦ REPUTATION</span><b id="rep">10</b></div></div><div class="player-note">Your attributes influence checks, dialogue, access and outcomes. Characters remember how you treat them.</div></aside></section></main>
+<footer><span>THE LEGACY · EARLY STORY BUILD</span><span>YOUR LIFE. YOUR CALL.</span></footer></div><script src="src/main.js"></script></body></html>
