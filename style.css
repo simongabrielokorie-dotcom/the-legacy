@@ -539,3 +539,13 @@ body{background:#0b1115;color:var(--text);overflow-x:hidden}
 .settings-row input[type=range]{width:min(180px,45%);accent-color:var(--lime)}
 .volume-row{align-items:center}
 @media(prefers-reduced-motion:reduce){.scene-visual:before,.live-ball{animation:none}}
+
+/* Clear action costs, readable match decisions and a more believable district plan */
+.action-cost{display:block;margin-top:7px;color:#d4e5a0;font-size:10px;line-height:1.35;letter-spacing:.02em;font-weight:700}
+.choice-btn{min-height:74px}
+.travel-confirm-card{padding:10px 0}.travel-confirm-icon{font-size:38px;color:var(--lime);font-weight:900}.travel-time-display{margin:18px 0;padding:16px;border:1px solid #d7f27d55;background:#d7f27d0d;border-radius:12px}.travel-time-display small,.travel-time-display strong{display:block}.travel-time-display small{font-size:10px;letter-spacing:.12em;color:#aab8b5}.travel-time-display strong{font-size:25px;margin-top:5px;color:#e3f3b1}
+.match-stat-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0 16px}.match-stat{display:grid;gap:4px;padding:9px 7px;background:#1a2931;border:1px solid #ffffff18;border-radius:9px;text-align:center}.match-stat small{font-size:8px;letter-spacing:.08em;color:#aab8b5}.match-stat b{font-size:18px}.match-read-label{font-size:10px;letter-spacing:.12em;font-weight:900;color:#d7f27d;margin:12px 0 7px}
+.live-player b{position:absolute;top:34px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:8px;letter-spacing:.05em;color:#fff;text-shadow:0 1px 5px #000}.opponent-drive .opponent-one{animation:opp-drive 2.2s ease-in-out infinite alternate}.opponent-drive .opponent-two{animation:opp-help 2.2s ease-in-out infinite alternate}.opponent-drive .live-ball{animation:drive-ball .65s ease-in-out infinite alternate}.opponent-drive .user-player{animation:defensive-slide 1.8s ease-in-out infinite alternate}
+@keyframes opp-drive{from{transform:translate(0,0)}to{transform:translate(-65px,55px)}}@keyframes opp-help{from{transform:translate(0,0)}to{transform:translate(-22px,28px)}}@keyframes drive-ball{from{transform:translate(0,0) scale(1)}to{transform:translate(-36px,32px) scale(.92)}}@keyframes defensive-slide{from{transform:translate(0,0)}to{transform:translate(-28px,20px)}}
+.map-building rect,.map-building path{transition:filter .15s,stroke-width .15s}.map-building:hover{filter:brightness(1.22) drop-shadow(0 5px 5px #0006)}.map-building text{font-size:10px;letter-spacing:.06em}.map-road{stroke-width:34}.map-road-mark{stroke-width:2;stroke-dasharray:10 12}
+@media(max-width:600px){.match-stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.action-cost{font-size:9px}}
