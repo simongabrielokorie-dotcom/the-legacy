@@ -17,3 +17,5 @@ assert.ok(css.includes(".conversation-options"),"conversation UI styles missing"
 for(const token of ["const MAIN_STORY_SCENES","function storyProgress","function storyPanelContent","function playMainStoryScene","function evaluateMainStory","SOUTHSIDE CHRONICLES","opening:{","opportunity:{","conflict:{","evaluation:{","aftermath:{","trainingSessions","practiceSessions"]) assert.ok(js.includes(token),"missing Phase 4 storyline system: "+token);
 assert.ok(html.includes('data-panel="story"'),"story navigation missing");
 assert.ok(css.includes(".story-quest-hero"),"story quest UI styles missing");
+
+for(const token of ['function finalizeScheduledEvents','function scheduledState','function showTravelTransition','function hideTravelTransition','function setScheduledState']) assert.ok(js.includes(token),'missing beta schedule/travel system: '+token);assert.ok(html.includes('id="travel-transition"'),'travel transition overlay missing');assert.ok(css.includes('.travel-transition.visible'),'travel transition styles missing');
