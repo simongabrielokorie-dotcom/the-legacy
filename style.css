@@ -23,3 +23,6 @@
 
 /* Phase 1: live daily-world schedule */
 .schedule-item{display:flex;align-items:flex-start;gap:12px;padding:9px 0;border-bottom:1px solid #ffffff12}.schedule-name{display:grid;gap:3px}.schedule-name small{font:8px var(--mono);letter-spacing:.4px;color:#8f9eaa}.schedule-time{font:10px var(--mono);color:var(--lime);min-width:42px}.event-done .schedule-name small{color:#8fbd86}.event-passed .schedule-name small{color:#d39b75}
+
+/* Phase 2: NPC lives and relationship network */
+.data-card .data-row{gap:12px}.data-card .data-row span{max-width:48%}.data-card .data-row b{max-width:52%;text-align:right;line-height:1.45}
