@@ -15,6 +15,7 @@ The Legacy is an open-world, choice-driven basketball and life RPG. It is not an
 - Branching story scenes with meaningful dialogue choices and persistent consequences.
 - Daily schedule previews for school, team practice and community open gym.
 - Fame, reputation and legacy are tracked separately.
+- Age milestones open branching adulthood and post-basketball life-path decisions, including education, professional pursuit, employment, entrepreneurship and later-life careers.
 - Career record, coach trust, team chemistry, scout-readiness score and unlockable evaluation invitations.
 - Injury flags, recovery countdown and training restrictions.
 - Automated smoke checks run before GitHub Pages deployment.
