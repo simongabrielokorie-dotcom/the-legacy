@@ -512,3 +512,6 @@ body{background:#0b1115;color:var(--text);overflow-x:hidden}
 .known-person-avatar{width:58px;height:64px;overflow:hidden;border-radius:10px;display:block;flex:none}
 .known-person-avatar svg{width:100%;height:100%}
 @media(max-width:600px){.district-map-key{font-size:9px}.social-post-options{grid-template-columns:1fr}.district-map-art{min-height:320px}}
+
+/* Screen visibility must win over responsive layout overrides. */
+#menu-screen[hidden],#creator-screen[hidden],#game-screen[hidden]{display:none!important}
