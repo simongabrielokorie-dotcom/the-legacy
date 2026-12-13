@@ -680,3 +680,18 @@ body{overflow-x:hidden}
 .match-tutorial small{display:block;color:#f0b36f;font-size:.67rem;font-weight:800;letter-spacing:.11em}
 .match-tutorial p{margin:7px 0 0;font-size:.88rem;line-height:1.5;color:#e5e8e8}
 .match-tutorial span{display:block;margin-top:8px;color:#aab8c4;font-size:.62rem;font-weight:700;letter-spacing:.1em;text-align:right}
+
+/* Live ten-minute match and player box score */
+.live-momentum{margin:8px 0 12px;text-align:center;color:#e8b16e;font-size:.68rem;font-weight:800;letter-spacing:.12em}
+.match-actions{display:flex;justify-content:flex-end;margin:10px 0}
+.box-score-content{margin:10px 0 14px;padding:12px;border:1px solid rgba(226,151,72,.25);border-radius:12px;background:rgba(9,19,29,.72)}
+.box-team+.box-team{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12)}
+.box-team h3{margin:0 0 8px;color:#e8b16e;font-size:.72rem;letter-spacing:.12em}
+.box-scroll{overflow-x:auto}
+.box-table{width:100%;border-collapse:collapse;font-size:.72rem;white-space:nowrap}
+.box-table th{padding:7px 5px;color:#aab8c4;text-align:right;font-size:.6rem;letter-spacing:.06em}
+.box-table th:first-child,.box-table td:first-child{text-align:left}
+.box-table td{padding:8px 5px;border-top:1px solid rgba(255,255,255,.08);text-align:right;color:#e9edf0}
+.box-table td:first-child b{display:block;max-width:118px;overflow:hidden;text-overflow:ellipsis}
+.box-table td:first-child small{display:block;color:#9eabb7;font-size:.58rem}
+.box-table .box-user td{background:rgba(227,154,78,.12);color:#ffd39e;font-weight:800}
