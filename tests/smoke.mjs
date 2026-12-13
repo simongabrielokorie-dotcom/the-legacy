@@ -7,6 +7,6 @@ assert.doesNotThrow(()=>new Function(js),"main.js must parse");
 for(const id of ["menu-screen","creator-screen","game-screen","menu-new","menu-continue","menu-saves","creator-form","world-view","secondary-view","modal-root","toast","hud-clock","choice-list","npc-dialogue","save-btn","map-btn","calendar-btn","phone-btn","scene-art"]) {
   assert.ok(html.includes('id="'+id+'"') || html.includes("id='"+id+"'"),"missing required UI element: "+id);
 }
-for(const token of ["function checkOpportunities","function makeSocialPost","function recruitmentScore","function matchTurn","function saveMenu","function exportBackup","function importBackup"]) assert.ok(js.includes(token),"missing game system: "+token);
+for(const token of ["function checkOpportunities","function makeSocialPost","function recruitmentScore","function isAcademicallyEligible","function matchTurn","function finishMatch","DEFENSIVE POSSESSION","function evaluateStoryEvents","adult_transition","retirement_transition","const NPC_ROUTINES","function npcAvailable","function refreshDailySchedule","function sceneIllustration","function npcPortraitSvg","function saveMenu","function exportBackup","function importBackup"]) assert.ok(js.includes(token),"missing game system: "+token);
 assert.ok(css.includes("@media(max-width:600px)"),"mobile layout rules missing");
 console.log("The Legacy smoke checks passed.");
