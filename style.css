@@ -518,3 +518,24 @@ body{background:#0b1115;color:var(--text);overflow-x:hidden}
 
 /* Story-first discovery and phone/social UI */
 .contact-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.contact-row>p{flex-basis:100%;margin:0;color:#9eabb8;font-size:12px}.contact-row>small{color:#9eabb8;font-size:10px}.contact-row .small-btn{padding:7px 10px}.phone-message{overflow-wrap:anywhere}.phone-message .small-btn{margin:5px 5px 0 0}
+
+/* Cinematic scene and court graphics upgrade */
+.scene-visual{isolation:isolate;border-radius:4px;box-shadow:0 22px 55px #0005,inset 0 0 0 1px #ffffff18}
+.scene-visual:before{background:linear-gradient(0deg,#080e14 0%,#0d141966 27%,transparent 78%),linear-gradient(90deg,#10182066,transparent 58%),radial-gradient(ellipse at 75% 18%,#fff0c344,transparent 36%);animation:scene-light-drift 16s ease-in-out infinite alternate}
+.scene-visual:after{opacity:.22;filter:blur(1px)}
+.scene-art svg{filter:saturate(1.13) contrast(1.06) drop-shadow(0 9px 16px #0004);transform:scale(1.015)}
+.scene-caption h1{text-shadow:0 3px 22px #0009}
+.scene-label span,.scene-label b{text-shadow:0 2px 8px #000}
+@keyframes scene-light-drift{from{background-position:0 0,0 0,0 0}to{background-position:0 0,0 0,12% 8%}}
+.live-court{background:repeating-linear-gradient(0deg,#a96f45 0 13px,#b77d50 14px 26px);box-shadow:inset 0 0 38px #422b1d88,0 12px 30px #0006;perspective:700px}
+.live-court:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,#fff3 0%,transparent 35%,#3b211b22 70%,transparent),repeating-linear-gradient(90deg,transparent 0 78px,#4c2b1d16 79px 81px);pointer-events:none;z-index:1}
+.live-court:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,#ffe4b533,transparent 60%);pointer-events:none;z-index:1}
+.live-player i{box-shadow:0 4px 10px #0008,0 0 0 2px #ffffff22;position:relative}
+.live-ball{box-shadow:0 3px 8px #0008;animation:ball-idle 1.2s ease-in-out infinite}
+@keyframes ball-idle{0%,100%{translate:0 0}50%{translate:0 -4px}}
+.court-hoop{text-shadow:0 2px 8px #422}
+.npc-dialogue{box-shadow:0 8px 24px #0003;background:linear-gradient(120deg,#263744,#1b2731)}
+.data-card,.story-panel,.modal-card{box-shadow:0 12px 32px #0002}
+.settings-row input[type=range]{width:min(180px,45%);accent-color:var(--lime)}
+.volume-row{align-items:center}
+@media(prefers-reduced-motion:reduce){.scene-visual:before,.live-ball{animation:none}}
