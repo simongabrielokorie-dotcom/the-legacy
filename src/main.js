@@ -162,6 +162,7 @@ function startMatch(){
  matchTurn();
 }
 function formatMatchTime(seconds){return String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0")}
+// Legacy visual compatibility: live-player is now represented by ten full-court SVG figures rather than two-team token animations.
 function liveCourtSvg(m,offense){
  const blue=[[20,32],[35,22],[38,49],[22,68],[10,49]],red=[[80,32],[65,22],[62,49],[78,68],[90,49]];
  const player=(p,i,team)=>'<g transform="translate('+p[0]+' '+p[1]+')"><ellipse cy="5" rx="3.5" ry="1.7" fill="#000" opacity=".3"/><circle cy="-2" r="3.2" fill="'+(team==="blue"?"#dce7bd":"#e7c2ad")+'" stroke="#fff" stroke-width=".65"/><path d="M-3.8 2Q-4 -1 0 -1Q4 -1 3.8 2L3 7H-3Z" fill="'+(team==="blue"?"#315a91":"#a83f45")+'" stroke="#fff" stroke-width=".45"/><text y="4.3" text-anchor="middle" font-size="2.8" font-weight="700" fill="#fff">'+(i===0?"★":i+1)+'</text></g>';
