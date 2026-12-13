@@ -267,42 +267,75 @@ function matchBoxScore(m){
 }
 function refreshMatchHud(){
  const m=G.match;if(!m)return;const put=(id,v)=>{let el=$(id);if(el)el.textContent=v};
- put("live-home-score",m.score);put("live-away-score",m.opp);put("live-clock",formatMatchTime(600-(m.elapsed%600)));put("live-period","Q"+(Math.min(4,Math.floor(m.elapsed/600)+1)));
- put("live-momentum",m.momentum>=.65?"YOUR TEAM HAS MOMENTUM":m.momentum<=-.65?"OPPONENTS HAVE MOMENTUM":"GAME IN BALANCE");put("live-log",m.lastAction||"The teams are finding their rhythm.");
- const panel=$("box-score-content");if(panel&&!panel.hidden)panel.innerHTML=matchBoxScore(m);
+ put("live-home-score",m.score);put("live-away-score",m.opp);
+ put("live-clock",formatMatchTime(600-(m.elapsed%600)));
+ put("live-period","Q"+(Math.min(4,Math.floor(m.elapsed/600)+1)));
+ put("live-momentum",m.momentum>=.65?"YOUR TEAM HAS MOMENTUM":m.momentum<=-.65?"OPPONENTS HAVE MOMENTUM":"GAME IN BALANCE");
+ const feed=$("play-by-play-feed");if(feed)feed.innerHTML=matchFeedHtml(m);
+ const box=$("box-score-content");if(box&&!box.hidden)box.innerHTML=matchBoxScore(m);
+ const matchup=$("matchup-content");if(matchup&&!matchup.hidden)matchup.innerHTML=matchupHtml(m);
+ const physical=$("match-physical-content");if(physical&&!physical.hidden)physical.innerHTML=matchPhysicalHtml();
+ const condition=$("match-condition");if(condition)condition.innerHTML=matchConditionHtml();
+}
+function addMatchPlay(m,message){
+ const q=Math.min(4,Math.floor(m.elapsed/600)+1),remaining=600-(m.elapsed%600);
+ const stamp="Q"+q+" · "+formatMatchTime(remaining);
+ m.playByPlay=m.playByPlay||[];m.playByPlay.unshift({stamp,message});m.playByPlay=m.playByPlay.slice(0,8);m.lastAction=message;
 }
 function simulatePossession(m,team){
- const home=team==="home",roster=home?m.homeRoster:m.awayRoster,opp=home?m.awayRoster:m.homeRoster;
- const ratings=home?((G.stats.shooting+G.stats.finishing+G.stats.passing+G.stats.flair)/4):m.opponentRating,momentum=Math.max(-4,Math.min(4,m.momentum||0))*(home?1:-1);
- const chance=clamp(.43+(ratings-60)*.004+momentum*.045,.24,.68),shooter=roster[Math.floor(Math.random()*5)],assister=roster[Math.floor(Math.random()*5)],defender=opp[Math.floor(Math.random()*5)];
- if(Math.random()<.12)shooter.to++;if(Math.random()<.16)defender.stl++;
- if(Math.random()<chance){
-  let three=Math.random()<.24,pts=three?3:2;if(home)m.score+=pts;else m.opp+=pts;
-  shooter.pts+=pts;shooter.fgm++;shooter.fga++;if(assister!==shooter&&Math.random()<.68)assister.ast++;
-  if(home&&shooter.isUser)m.playerPoints+=pts;if(home&&assister.isUser&&assister!==shooter)m.assists++;
- }else{shooter.fga++;if(Math.random()<.23)defender.reb++;else if(Math.random()<.23)shooter.reb++}
- if(Math.random()<.12)roster[Math.floor(Math.random()*5)].reb++;if(Math.random()<.035)defender.blk++;
+ const home=team==="home",roster=home?m.homeRoster:m.awayRoster,defenders=home?m.awayRoster:m.homeRoster;
+ const attack=home?((G.stats.shooting+G.stats.finishing+G.stats.passing+G.stats.flair)/4):((m.opponentStats.shooting+m.opponentStats.finishing+m.opponentStats.passing)/3);
+ const defence=home?m.opponentStats.defense:G.stats.defense;
+ const shooter=roster[Math.floor(Math.random()*5)],helper=roster[Math.floor(Math.random()*5)],defender=defenders[Math.floor(Math.random()*5)];
+ const momentum=(m.momentum||0)*(home?1:-1);
+ if(Math.random()<.105){shooter.to++;if(home&&shooter.isUser)m.turnovers++;addMatchPlay(m,shooter.name+" loses control under pressure. Turnover.");return}
+ const makeChance=clamp(.445+(attack-defence)*.004+momentum*.018,.27,.64);
+ const three=Math.random()<.23,points=three?3:2;
+ shooter.fga++;
+ if(Math.random()<makeChance*(three?.78:1)){
+  shooter.fgm++;shooter.pts+=points;if(home)m.score+=points;else m.opp+=points;
+  let assist=helper!==shooter&&Math.random()<.66;
+  if(assist)helper.ast++;
+  if(home&&shooter.isUser)m.playerPoints+=points;
+  if(home&&assist&&helper.isUser)m.assists++;
+  addMatchPlay(m,shooter.name+(three?" knocks down a three. ":" finishes for two. ")+(assist?"Assist: "+helper.name+".":"Unassisted basket.")+" "+(home?"Your team":"Opponents")+" +"+points+".");
+ }else{
+  const rebound=Math.random()<.76?defender:roster[Math.floor(Math.random()*5)];rebound.reb++;
+  if(home&&rebound.isUser)m.homeRoster[0].reb++;
+  addMatchPlay(m,shooter.name+(three?" misses from deep. ":" can't convert inside. ")+rebound.name+" secures the rebound.");
+ }
+ if(Math.random()<.035){defender.blk++;if(home&&defender.isUser)m.stops++}
 }
 function simulateLiveSecond(m){
  m.elapsed++;
- if(m.elapsed%10===0){simulatePossession(m,"home");simulatePossession(m,"away");G.life.energy=clamp(G.life.energy-.035);G.stats.stamina=clamp(G.stats.stamina-.025)}
  if(m.elapsed>=2400){clearInterval(m.clockTimer);m.clockTimer=null;finishMatch();return}
- if([600,1200,1800].includes(m.elapsed)){
-  clearInterval(m.clockTimer);m.clockTimer=null;m.paused=true;m.quarter=Math.floor(m.elapsed/600)+1;m.quarterBreaks=(m.quarterBreaks||0)+1;
-  G.life.energy=clamp(G.life.energy+3);G.stats.stamina=clamp(G.stats.stamina+2);
-  const breakLabel=m.quarter===3?"HALFTIME":("END OF QUARTER "+(m.quarter-1));
-  modal(breakLabel,'<div class="match-score"><div><span>YOUR TEAM</span><strong>'+m.score+'</strong></div><div><span>PERIOD</span><strong>'+m.quarter+'/4</strong></div><div><span>OPPONENTS</span><strong>'+m.opp+'</strong></div></div>'+matchBoxScore(m)+'<div class="court-dialogue"><div class="court-speaker-face">'+npcPortraitSvg("marcus")+'</div><div><small>COACH · '+(m.quarter===3?"HALFTIME TALK":"QUARTER BREAK")+'</small><b>'+(m.score>=m.opp?"We have the edge. Keep making the right reads.":"Stay composed. There is plenty of basketball left. Win the next stretch.")+'</b><p>Energy '+Math.round(G.life.energy)+'% · Stamina '+Math.round(G.stats.stamina)+'%.</p></div></div><button class="small-btn primary" id="quarter-continue">START QUARTER '+m.quarter+'</button>',"10:00 PER QUARTER · "+(m.quarter===3?"HALFTIME":"QUARTER BREAK"));
-  $("quarter-continue").onclick=()=>{closeModal();m.nextDecisionAt=m.elapsed+1;resumeMatchClock()};return;
+ if(m.elapsed%600===0){
+  const ended=m.elapsed/600;
+  addMatchPlay(m,ended===2?"HALFTIME · Teams head to the locker room.":ended===4?"END OF REGULATION · Final buzzer.":"END OF QUARTER "+(ended-1)+".");
  }
- if(m.elapsed>=m.nextDecisionAt&&!m.paused){clearInterval(m.clockTimer);m.clockTimer=null;m.paused=true;m.quarter=Math.min(4,Math.floor(m.elapsed/600)+1);m.pos++;matchTurn()}
+ if(m.elapsed%24===0&&m.elapsed!==m.nextDecisionAt){
+  simulatePossession(m,"home");
+  simulatePossession(m,"away");
+  G.life.energy=clamp(G.life.energy-.025);
+  G.stats.stamina=clamp(G.stats.stamina-.018);
+ }
+ if(m.elapsed>=m.nextDecisionAt&&!m.paused){
+  clearInterval(m.clockTimer);m.clockTimer=null;m.paused=true;m.quarter=Math.min(4,Math.floor(m.elapsed/600)+1);m.pos++;matchTurn();return;
+ }
  refreshMatchHud();
 }
 function resumeMatchClock(){const m=G.match;if(!m||m.clockTimer||m.elapsed>=2400)return;m.paused=false;m.clockTimer=setInterval(()=>{if(!G.match||m.paused)return;simulateLiveSecond(m)},125)}
 function startMatch(){
- soundEffect("whistle");let arcMode=G.flags.nextMatchMode||G.flags.arcMatchMode||"pickup";delete G.flags.nextMatchMode;
+ soundEffect("whistle");
+ let arcMode=G.flags.nextMatchMode||G.flags.arcMatchMode||"pickup";
+ delete G.flags.nextMatchMode;
  let formal=arcMode==="national-final"||arcMode==="prep-season";
- G.match={pos:1,score:0,opp:0,playerPoints:0,assists:0,stops:0,turnovers:0,elapsed:0,arcMode,formal,phase:"live",busy:false,paused:true,clockTimer:null,nextDecisionAt:150,quarter:1,quarterBreaks:0,opponentRating:Math.round(54+Math.random()*18),momentum:0,lastAction:"Tip-off. Your first decision can set the tone."};
- makeMatchRoster(G.match);gameAudioStart();matchTurn();
+ G.match={pos:0,score:0,opp:0,playerPoints:0,assists:0,stops:0,turnovers:0,elapsed:0,nextDecisionAt:120,arcMode,formal,quarter:1,quarterPossessions:0,phase:"live",busy:false,paused:false,opponentStyle:"",lastAction:"Tip-off. Both teams are settling into the game.",playByPlay:[],timeouts:formal?2:0,opponentRating:Math.round(54+Math.random()*18),momentum:0,opponentStats:{shooting:0,finishing:0,passing:0,defense:0,physical:0}};
+ const o=G.match.opponentStats;Object.keys(o).forEach(k=>o[k]=Math.max(45,Math.min(82,G.match.opponentRating+Math.round(Math.random()*14-7))));
+ makeMatchRoster(G.match);
+ addMatchPlay(G.match,"TIP-OFF · "+G.match.homeRoster[0].name+" takes the floor against "+G.match.awayRoster[0].name+".");
+ matchTurn();
+ resumeMatchClock();
 }
 function formatMatchTime(seconds){return String(Math.floor(Math.max(0,seconds)/60)).padStart(2,"0")+":"+String(Math.max(0,seconds)%60).padStart(2,"0")}
 function liveCourtSvg(m,offense){
@@ -315,38 +348,106 @@ function matchTutorialCard(m){
  if(m.arcMode!=="national-final")return "";const lessons={1:["FIRST POSSESSION · OFFENCE","You control key moments, not every movement. Your team keeps playing between decisions. Choose the action that best fits the situation."],2:["DEFENSIVE POSSESSION","Contain the ball-handler, read a pass, protect the paint or switch a screen. A good defensive decision can swing momentum."],3:["TEAM BASKETBALL","Passing and screens create opportunities for teammates. You do not need to score every time to help your team."],4:["READ THE GAME","Choose based on the opponent's action. Protect the rim against drives; contain or switch against isolation; intercept only when you can read the pass."],5:["MOMENTUM & STAMINA","Your decision affects team momentum. Success gives your side a boost; mistakes can give the opponent an opening. Energy and stamina influence your effectiveness."],6:["LIVE GAME FLOW","The clock runs between your decisions. Both teams simulate possessions and the score updates live. Use BOX SCORE to inspect individual performances."]};
  const lesson=lessons[m.pos];if(!lesson)return "";return '<aside class="match-tutorial"><small>GAME GUIDE · '+lesson[0]+'</small><p>'+lesson[1]+'</p><span>TIP '+m.pos+' / 6</span></aside>';
 }
+function matchFeedHtml(m){
+ return (m.playByPlay||[]).slice(0,7).map(p=>'<div class="play-event"><small>'+escape(p.stamp)+'</small><p>'+escape(p.message)+'</p></div>').join("")||'<p class="empty-note">Tip-off. Waiting for the first play...</p>';
+}
+function matchupHtml(m){
+ const rows=[["SHOOTING",G.stats.shooting,m.opponentStats.shooting],["FINISHING",G.stats.finishing,m.opponentStats.finishing],["PLAYMAKING",G.stats.passing,m.opponentStats.passing],["DEFENCE",G.stats.defense,m.opponentStats.defense],["PHYSICAL",G.stats.fitness,m.opponentStats.physical]];
+ return '<section class="match-extra-card"><h3>PLAYER VS OPPONENT</h3><div class="comparison-head"><span>ATTRIBUTE</span><b>YOU</b><b>OPP</b></div>'+rows.map(r=>'<div class="comparison-row"><span>'+r[0]+'</span><b>'+Math.round(r[1])+'</b><b>'+Math.round(r[2])+'</b></div>').join("")+'</section>';
+}
+function matchConditionHtml(){
+ const e=Math.round(G.life.energy),st=Math.round(G.stats.stamina),fit=Math.round(G.stats.fitness);
+ return '<div class="condition-grid"><div><small>ENERGY</small><b>'+e+'%</b></div><div><small>STAMINA</small><b>'+st+'</b></div><div><small>FITNESS</small><b>'+fit+'</b></div></div>';
+}
+function matchPhysicalHtml(){
+ const readiness=Math.round((G.life.energy*.35+G.stats.stamina*.3+G.stats.fitness*.35));
+ const injury=G.injury?.active?" · INJURY RISK / RECOVERY":"";
+ const bar=(label,value)=>'<div class="physical-stat"><span>'+label+'</span><div><i style="width:'+Math.max(0,Math.min(100,value))+'%"></i></div><b>'+Math.round(value)+'</b></div>';
+ return '<section class="match-extra-card"><h3>GAME-DAY PHYSICAL PROFILE</h3><div class="physical-measurements"><div><small>HEIGHT</small><b>'+G.player.height+' cm</b></div><div><small>WEIGHT</small><b>'+G.player.weight+' kg</b></div><div><small>WINGSPAN</small><b>'+G.player.wingspan+' cm</b></div></div>'+bar("ENERGY",G.life.energy)+bar("STAMINA",G.stats.stamina)+bar("FITNESS",G.stats.fitness)+'<div class="physical-readiness"><small>PHYSICAL READINESS</small><strong>'+readiness+'/100</strong><p>Current game readiness from energy, stamina and fitness.'+injury+'</p></div></section>';
+}
 function matchTurn(){
- let m=G.match;if(!m)return;m.paused=true;m.busy=false;let offense=m.pos%2===1,s=G.stats;
- const attacks=[["Attack the gap","Beat the first defender and finish at the rim","attack"],["Create for a teammate","Draw help and find the open player","pass"],["Use a screen","Use the pick to create a clean advantage","screen"],["Pull up in space","Take the open mid-range look","reset"]];
- const defenses=[["Stay in front","Keep your matchup in front; force a contested shot","contain"],["Jump the passing lane","Read the passer and disrupt the ball","intercept"],["Protect the paint","Help at the rim without abandoning the corner","protect"],["Call for a switch","Communicate and take the ball-handler","switch"]];
- let opts=offense?attacks:defenses,opponentLooks=["Their point guard uses a high screen and turns the corner.","The ball swings to the wing while a forward cuts behind your defence.","Their guard slows down and tries to isolate you one-on-one.","A high screen creates a mismatch on the right side.","The weak-side shooter drifts to the corner as the big rolls to the rim.","The opponent fakes a handoff and attacks the space behind it."];
- let opponentStory=offense?["Your team settles into half-court offence. Your defender is leaning on your strong hand.","A teammate calls for the ball as the defence loads toward you.","The defence changes its coverage. Read the space before committing.","The shot clock is winding down; your team needs a decisive action."][Math.floor(Math.random()*4)]:opponentLooks[Math.floor(Math.random()*opponentLooks.length)];
- let stat=(label,val)=>'<span class="match-stat"><small>'+label+'</small><b>'+Math.round(val)+'</b></span>',statPanel=offense?stat("FINISHING",s.finishing)+stat("PASSING",s.passing)+stat("FLAIR",s.flair)+stat("ENERGY",G.life.energy):stat("DEFENCE",s.defense)+stat("FITNESS",s.fitness)+stat("DISCIPLINE",s.discipline)+stat("ENERGY",G.life.energy);
- let title=m.arcMode==="national-final"?"National tournament final":m.arcMode==="prep-season"?"Westbridge prep game":"Pickup run",clock=formatMatchTime(600-(m.elapsed%600)),face=npcPortraitSvg("marcus");
- let court='<div class="gameplay-scene"><div class="gym-backdrop"><span>'+(m.arcMode==="national-final"?"NATIONAL YOUTH CHAMPIONSHIP":"WESTBRIDGE PREPARATORY")+'</span><b>'+(m.arcMode==="national-final"?"CHAMPIONSHIP FINAL":"HOME COURT")+'</b><i>◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉</i></div><div class="live-court '+(offense?"your-possession":"opponent-drive")+'">'+liveCourtSvg(m,offense)+'<div class="court-key"><span><i class="home-dot"></i> YOUR TEAM · 5</span><span><i class="away-dot"></i> OPPONENTS · 5</span></div></div><div class="court-dialogue"><div class="court-speaker-face">'+face+'</div><div><small>'+(offense?"ASSISTANT COACH · SIDELINE":"DEFENSIVE ASSIGNMENT · COACH")+'</small><b>'+(offense?"“Make the right read. Don't force it.”":"“See the ball and your man. Talk through the screen!”")+'</b><p>'+escape(opponentStory)+'</p></div></div></div>';
- modal(title+' · '+(offense?"OFFENCE":"DEFENCE"),matchTutorialCard(m)+'<div class="live-match-head"><div class="live-score"><small>YOUR TEAM</small><strong id="live-home-score">'+m.score+'</strong></div><div class="live-clock"><small>GAME CLOCK</small><strong id="live-clock">'+clock+'</strong><span id="live-period">'+("Q"+(Math.min(4,Math.floor(m.elapsed/600)+1)))+'</span></div><div class="live-score"><small>OPPONENTS</small><strong id="live-away-score">'+m.opp+'</strong></div></div><div class="live-momentum" id="live-momentum">GAME IN BALANCE</div>'+court+'<div class="match-log" id="live-log">'+escape(m.lastAction)+'</div><div class="match-stat-strip">'+statPanel+'</div><div class="match-actions"><button class="small-btn" id="box-score-toggle" type="button">BOX SCORE · PLAYER STATS</button></div><div id="box-score-content" class="box-score-content" hidden>'+matchBoxScore(m)+'</div><p class="match-read-label">'+(offense?"YOUR POSSESSION · MAKE THE READ":"DEFENSIVE POSSESSION · CHOOSE YOUR ASSIGNMENT")+'</p><div id="match-options" class="choice-list"></div><p class="live-hint">40-minute game · four 10-minute quarters. The clock and score run live between your key decisions. Your choices shift team momentum.</p>',"LIVE BASKETBALL · 4 × 10-MINUTE QUARTERS");
- $("box-score-toggle").onclick=()=>{let box=$("box-score-content");box.hidden=!box.hidden;$("box-score-toggle").textContent=box.hidden?"BOX SCORE · PLAYER STATS":"HIDE BOX SCORE";if(!box.hidden)box.innerHTML=matchBoxScore(m)};
- opts.forEach(o=>{let btn=document.createElement("button");btn.className="choice-btn";let formula=o[2]==="attack"?"Finishing + flair":o[2]==="pass"?"Passing + chemistry":o[2]==="screen"?"Passing + flair":o[2]==="reset"?"Shooting + discipline":o[2]==="contain"?"Defence + fitness":o[2]==="intercept"?"Defence + awareness":o[2]==="protect"?"Defence + strength":"Defence + communication";btn.innerHTML="<div>"+escape(o[0])+"<small>"+escape(o[1])+"</small><span class=\"action-cost\">KEY RATINGS: "+formula+"</span></div>";btn.onclick=()=>resolve(o[2]);$("match-options").appendChild(btn)});
+ const m=G.match;if(!m)return;m.paused=true;m.busy=false;
+ const offense=m.pos%2===1,actor=offense?m.homeRoster[0]:m.awayRoster[Math.floor(Math.random()*5)],marker=offense?m.awayRoster[Math.floor(Math.random()*5)]:m.homeRoster[0];
+ const title=m.arcMode==="national-final"?"National tournament final":m.arcMode==="prep-season"?"Westbridge prep game":"Pickup game";
+ const actions=offense?[
+ ["Drive to the rim","Attack the lane and finish through contact.","drive"],
+ ["Shoot a three","Take the open perimeter shot.","three"],
+ ["Pull up for mid-range","Create space and rise from mid-range.","midrange"],
+ ["Pass to a teammate","Move the defence and create a teammate's shot.","pass"],
+ ["Use a screen","Use a pick to create an advantage.","screen"]
+ ]:[
+ ["Stay in front","Contain the ball-handler and cut off the drive.","contain"],
+ ["Contest the shot","Challenge the release without fouling.","contest"],
+ ["Jump the passing lane","Go for the steal when you read the pass.","steal"],
+ ["Protect the paint","Help at the rim and contest inside.","protect"],
+ ["Switch the screen","Communicate and take the new matchup.","switch"]
+ ];
+ const actionMarkup=actions.map(a=>'<button class="choice-btn" data-match-action="'+a[2]+'"><div>'+escape(a[0])+'<small>'+escape(a[1])+'</small></div></button>').join("");
+ const side=offense?actor.name+" has the ball. "+marker.name+" is guarding you.":actor.name+" is attacking. You are responsible for the matchup.";
+ modal(title+" · Q"+Math.min(4,Math.floor(m.elapsed/600)+1)+" · "+(offense?"YOUR OFFENCE":"YOUR DEFENCE"),
+ '<div class="live-match-head"><div class="live-score"><small>YOUR TEAM</small><strong id="live-home-score">'+m.score+'</strong></div><div class="live-clock"><small>GAME CLOCK</small><strong id="live-clock">'+formatMatchTime(600-(m.elapsed%600))+'</strong><span id="live-period">Q'+Math.min(4,Math.floor(m.elapsed/600)+1)+'</span></div><div class="live-score"><small>OPPONENTS</small><strong id="live-away-score">'+m.opp+'</strong></div></div>'+
+ '<div class="live-momentum" id="live-momentum">GAME IN BALANCE</div>'+
+ '<div class="matchup-compact"><div><small>YOUR PLAYER</small><b>'+escape(G.player.name)+'</b><span>OVR '+Math.round((G.stats.shooting+G.stats.finishing+G.stats.passing+G.stats.defense+G.stats.fitness)/5)+'</span></div><div class="matchup-vs">VS</div><div><small>OPPOSITION</small><b>'+escape(actor.name)+'</b><span>TEAM AVG '+m.opponentRating+'</span></div></div>'+
+ '<div class="match-play-call"><small>ON THE FLOOR · '+(offense?"OFFENSIVE POSSESSION":"DEFENSIVE POSSESSION")+'</small><b>'+escape(side)+'</b></div>'+
+ '<div class="match-feed-wrap"><div class="match-section-title">PLAY-BY-PLAY <span>LIVE</span></div><div id="play-by-play-feed">'+matchFeedHtml(m)+'</div></div>'+
+ '<div class="match-condition" id="match-condition">'+matchConditionHtml()+'</div>'+
+ '<div class="match-utility-row"><button class="small-btn" id="matchup-toggle">PLAYER VS OPPONENT STATS</button><button class="small-btn" id="box-score-toggle">BOX SCORE</button><button class="small-btn" id="match-physical-toggle">PHYSICAL CONDITION</button></div>'+
+ '<div id="matchup-content" class="match-extra-panel" hidden>'+matchupHtml(m)+'</div><div id="box-score-content" class="box-score-content" hidden>'+matchBoxScore(m)+'</div><div id="match-physical-content" class="match-extra-panel" hidden>'+matchPhysicalHtml()+'</div>'+
+ '<p class="match-read-label">'+(offense?"CHOOSE YOUR OFFENSIVE PLAY":"CHOOSE YOUR DEFENSIVE RESPONSE")+'</p><div id="match-options" class="choice-list">'+actionMarkup+'</div>'+
+ '<p class="live-hint">Four 10-minute quarters · 8 key decisions across the game. The clock runs between plays; the play-by-play names every scorer and key action.</p>',
+ "LIVE BASKETBALL · 4 × 10-MINUTE QUARTERS");
+ $("matchup-toggle").onclick=()=>{const p=$("matchup-content");p.hidden=!p.hidden;if(!p.hidden)p.innerHTML=matchupHtml(m)};
+ $("box-score-toggle").onclick=()=>{const p=$("box-score-content");p.hidden=!p.hidden;if(!p.hidden)p.innerHTML=matchBoxScore(m)};
+ $("match-physical-toggle").onclick=()=>{const p=$("match-physical-content");p.hidden=!p.hidden;if(!p.hidden)p.innerHTML=matchPhysicalHtml()};
+ $("match-options").querySelectorAll("[data-match-action]").forEach(b=>b.onclick=()=>resolve(b.dataset.matchAction));
 }
 function resolve(type){
- let m=G.match;if(!m||m.busy||!m.paused)return;let offense=m.pos%2===1,s=G.stats,energy=G.life.energy,skill=0,ok=false,line="";
- const valid=offense?["attack","pass","screen","reset"]:["contain","intercept","protect","switch"];if(!valid.includes(type))return;m.busy=true;
- let fatigue=s.stamina||70,energyFactor=.88+(energy/100)*.12,fatigueFactor=.9+(fatigue/100)*.1;
+ const m=G.match;if(!m||m.busy||!m.paused)return;
+ const offense=m.pos%2===1,s=G.stats,user=m.homeRoster[0],opponents=m.awayRoster;
+ const opponent=opponents[Math.floor(Math.random()*5)],teammate=m.homeRoster[1+Math.floor(Math.random()*4)];
+ m.busy=true;let line="",success=false;
+ const energyFactor=.82+(G.life.energy/100)*.18,fatigueFactor=.84+(s.stamina/100)*.16;
+ const roll=(skill,opposition,base=.5,scale=.006)=>Math.random()<clamp(base+(skill-opposition)*scale,.12,.88);
  if(offense){
-  skill=type==="attack"?s.finishing*.58+s.flair*.27+s.fitness*.15:type==="pass"?s.passing*.72+G.career.chemistry*.28:type==="screen"?s.passing*.42+s.flair*.33+s.confidence*.25:s.shooting*.5+s.discipline*.3+s.flair*.2;
-  ok=skill*energyFactor*fatigueFactor+Math.random()*28>(SETTINGS.difficulty==="easy"?47:SETTINGS.difficulty==="hard"?59:53);
-  if(ok){m.momentum=Math.max(-4,Math.min(4,(m.momentum||0)+.72));if(type==="attack"){let made=Math.random()<.55;m.homeRoster[0].fga++;if(made){m.homeRoster[0].fgm++;m.homeRoster[0].pts+=2;m.score+=2;m.playerPoints+=2;line="You beat the first defender and finish at the rim. Two points on the board."}else line="You get downhill and draw help. The defence collapses, creating space for the team."}else if(type==="pass"){m.homeRoster[0].ast++;m.assists++;line="You draw help and find the open teammate. Your team gets a better look."}else if(type==="screen")line="Your screen creates a mismatch and opens the floor for the team.";else line="You reset the offence and help the team find a cleaner look."}
-  else{m.momentum=Math.max(-4,Math.min(4,(m.momentum||0)-.58));m.homeRoster[0].to++;m.turnovers++;line=type==="attack"?"The help defender cuts off the lane. The possession breaks down.":type==="pass"?"The defence disrupts your pass. Your team has to recover.":type==="screen"?"They switch the screen and take away the first option.":"The defence stays home and forces a difficult late-clock possession."}
+  if(type==="drive"){
+   const skill=(s.finishing*.65+s.flair*.2+s.fitness*.15)*energyFactor*fatigueFactor;
+   user.fga++;success=roll(skill,m.opponentStats.defense,.52,.0065);
+   if(success){user.fgm++;user.pts+=2;m.score+=2;m.playerPoints+=2;m.momentum=Math.min(4,m.momentum+.6);line=user.name+" beats "+opponent.name+" off the dribble and finishes at the rim. TWO POINTS."}
+   else{user.to++;m.turnovers++;m.momentum=Math.max(-4,m.momentum-.45);line=opponent.name+" cuts off "+user.name+"'s drive. Turnover."}
+  }else if(type==="three"||type==="midrange"){
+   const skill=(s.shooting*(type==="three"?.88:.68)+s.flair*(type==="three"?.12:.08)+s.confidence*(type==="midrange"?.24:0))*energyFactor*fatigueFactor;
+   const chance=type==="three"?.34:.46;user.fga++;success=roll(skill,m.opponentStats.defense,chance,.0055);
+   if(success){const pts=type==="three"?3:2;user.fgm++;user.pts+=pts;m.score+=pts;m.playerPoints+=pts;m.momentum=Math.min(4,m.momentum+.65);line=user.name+" rises for "+(type==="three"?"THREE":"the mid-range jumper")+" over "+opponent.name+". IT'S GOOD · "+pts+" POINTS."}
+   else{const rebound=Math.random()<.72?opponent:teammate;rebound.reb++;m.momentum=Math.max(-4,m.momentum-.2);line=user.name+" misses "+(type==="three"?"from beyond the arc":"the pull-up").+". "+rebound.name+" grabs the rebound."}
+  }else if(type==="pass"||type==="screen"){
+   const skill=(type==="pass"?s.passing*.78+G.career.chemistry*.22:s.passing*.42+s.flair*.38+s.fitness*.2)*energyFactor;
+   success=roll(skill,m.opponentStats.defense,.72,.0045);
+   if(success){const shooter=teammate;shooter.fga++;const shot=roll((m.opponentStats.defense+G.stats.shooting)/2,m.opponentStats.defense,.48,.004);
+    if(shot){shooter.fgm++;shooter.pts+=2;m.score+=2;user.ast++;m.assists++;m.momentum=Math.min(4,m.momentum+.55);line=user.name+(type==="pass"?" threads a pass":" uses the screen and finds")+" "+shooter.name+". "+shooter.name+" scores TWO. Assist: "+user.name+"."}
+    else{shooter.reb++;line=user.name+" creates a look for "+shooter.name+", but the shot rims out. "+shooter.name+" fights for the rebound."}
+   }else{user.to++;m.turnovers++;m.momentum=Math.max(-4,m.momentum-.5);line=opponent.name+" reads "+user.name+"'s "+(type==="pass"?"pass":"action")+" and forces a turnover."}
+  }
  }else{
-  skill=type==="contain"?s.defense*.62+s.fitness*.2+s.discipline*.18:type==="intercept"?s.defense*.48+s.flair*.24+s.confidence*.28:type==="protect"?s.defense*.7+s.fitness*.3:s.defense*.48+G.career.chemistry*.3+s.passing*.22;
-  ok=skill*energyFactor*fatigueFactor+Math.random()*30>(SETTINGS.difficulty==="easy"?49:SETTINGS.difficulty==="hard"?62:55);
-  if(ok){m.momentum=Math.max(-4,Math.min(4,(m.momentum||0)+.78));m.stops++;if(type==="intercept"){m.homeRoster[0].stl++;line="You read the passer and break up the action."}else line=type==="contain"?"You stay in front and force the offence away from its first option.":type==="protect"?"You rotate across and contest the drive at the rim.":"The switch is clean and your team contains the mismatch."}
-  else{m.momentum=Math.max(-4,Math.min(4,(m.momentum||0)-.68));line=type==="intercept"?"They fake the pass and attack the space you left.":type==="contain"?"The guard gets a step and creates an advantage.":type==="protect"?"The kick-out finds space on the perimeter.":"The late switch leaves a mismatch for them to attack."}
-  if(!ok&&Math.random()<.18){m.awayRoster[Math.floor(Math.random()*5)].pts+=2;m.opp+=2}
+  const skill=(type==="contain"?s.defense*.58+s.fitness*.24+s.discipline*.18:type==="contest"?s.defense*.66+s.fitness*.16+s.confidence*.18:type==="steal"?s.defense*.48+s.flair*.28+s.confidence*.24:type==="protect"?s.defense*.68+s.fitness*.32:s.defense*.48+s.passing*.2+G.career.chemistry*.32)*energyFactor*fatigueFactor;
+  const opposition=(m.opponentStats.shooting+m.opponentStats.finishing)/2;
+  success=roll(skill,opposition,type==="steal"?.39:.53,.006);
+  if(success){
+   m.stops++;m.momentum=Math.min(4,m.momentum+.7);
+   if(type==="steal"){user.stl++;line=user.name jumps the lane and steals the ball from "+opponent.name+". STEAL."}
+   else if(type==="protect"){user.blk++;line=user.name rotates across and blocks "+opponent.name+"'s attempt at the rim. BLOCK."}
+   else line=user.name+(type==="contest"?" contests "+opponent.name+"'s release.":" shuts down "+opponent.name+"'s drive.")+" Defensive stop.";
+  }else{
+   m.momentum=Math.max(-4,m.momentum-.5);opponent.fga++;
+   const made=roll(opposition,skill,.46,.006);
+   if(made){const pts=Math.random()<.22?3:2;opponent.fgm++;opponent.pts+=pts;m.opp+=pts;line=opponent.name+" gets a step on "+user.name+" and scores "+pts+". Opponents +"+pts+"."}
+   else{user.reb++;line=opponent.name+" gets the shot away, but misses. "+user.name+" secures the defensive rebound."}
+  }
  }
- G.life.energy=clamp(G.life.energy-.8);s.stamina=clamp(s.stamina-.55);m.lastAction=line;m.busy=false;m.paused=false;m.nextDecisionAt=m.elapsed+30;
- $("match-options").querySelectorAll("button").forEach(btn=>{btn.disabled=true});$("match-options").innerHTML='<p class="live-hint">PLAY RESOLVED · BOTH TEAMS ARE PLAYING. The next decision will appear when the game reaches another key moment.</p>';
- soundEffect(offense&&ok?"swish":!offense&&ok?"cheer":"bounce");refreshMatchHud();renderHud();setTimeout(()=>{if(G.match)resumeMatchClock()},450);
+ G.life.energy=clamp(G.life.energy-.7);s.stamina=clamp(s.stamina-.45);
+ addMatchPlay(m,line);m.busy=false;m.paused=false;m.nextDecisionAt+=300;
+ soundEffect(success?(offense?"swish":"cheer"):"bounce");refreshMatchHud();renderHud();
+ const options=$("match-options");if(options)options.innerHTML='<p class="live-hint">PLAY RESOLVED · '+escape(line)+' The game is moving again.</p>';
+ setTimeout(()=>{if(G.match)resumeMatchClock()},250);
 }
 function finishMatch(){
  let m=G.match;if(!m)return;if(m.clockTimer)clearInterval(m.clockTimer);let won=m.score>m.opp,lost=m.score<m.opp,draw=!won&&!lost;
@@ -361,7 +462,7 @@ function finishMatch(){
  $("match-done").onclick=()=>{closeModal();renderWorld();save();evaluateStoryEvents()};
 }
 function panel(name){document.querySelectorAll(".rail-item").forEach(b=>b.classList.toggle("active",b.dataset.panel===name));$("world-view").hidden=name!=="world";$("secondary-view").hidden=name==="world";if(name==="world")return;let c={story:["ARC 1 · U.S. PREP INTERNATIONAL","Your story is unfolding.","A country-adaptive journey from the national final to the end of sophomore year at Westbridge Preparatory Academy."],profile:["PLAYER PROFILE","Your player.","The attributes, background and resources that define your current chapter."],career:["BASKETBALL CAREER","The game within the game.","Your team, coach relationship, team chemistry and match record."],people:["YOUR PEOPLE","Relationships are built.","People have their own lives. How you treat them changes what they remember."],phone:["PHONE & SOCIAL","Stay connected.","Messages, invitations and your public presence."]}[name];$("secondary-kicker").textContent=c[0];$("secondary-title").textContent=c[1];$("secondary-intro").textContent=c[2];$("secondary-content").innerHTML=panelContent(name)}
-function panelContent(n){if(n==="people"){ensureNpcWorld();updateNpcWorld()}let card=(t,b)=>'<article class="data-card"><h3>'+t+'</h3>'+b+'</article>',row=(a,b)=>'<div class="data-row"><span>'+a+'</span><b>'+b+'</b></div>',bar=(a,v)=>'<div class="stat-bar-row"><span>'+a+'</span><div class="stat-bar"><i style="width:'+v+'%"></i></div><b>'+v+'</b></div>';if(n==="story")return storyPanelContent();if(n==="profile")return card("BASKETBALL & LIFE ATTRIBUTES",Object.entries(G.stats).map(([k,v])=>bar(k.toUpperCase(),v)).join(""))+card("IDENTITY",row("Name",escape(G.player.name))+row("Country",escape(G.player.country))+row("Hometown",escape(G.player.hometown||G.player.country))+row("Position",G.player.position||"SF")+row("Height",G.player.height+" cm")+row("Weight",G.player.weight+" kg")+row("Wingspan",G.player.wingspan+" cm")+row("Age",age())+row("Archetype",G.player.archetype)+row("Birthday",G.player.birthday.day+" "+MONTHS[G.player.birthday.month]+" "+G.player.birthday.year))+card("SCHOOL RECORD",row("Year",G.school.gradeLevel||"Sophomore · Grade 10")+row("Attendance",G.school.attendance+" days")+row("Mathematics",G.school.grades.math)+row("English",G.school.grades.english)+row("Science",G.school.grades.science))+card("LIFE RESOURCES",row("Cash",currencySymbol()+G.life.cash)+row("Fame",G.life.fame)+row("Reputation",G.life.reputation)+row("Legacy",G.life.legacy)+row("Energy",G.life.energy+"/100"));if(n==="career")return card("CURRENT CAREER",row("Team",G.career.team)+row("Role",G.career.role)+row("Life path",G.career.path||"Undecided")+row("Coach trust",G.career.coachTrust)+row("Team chemistry",G.career.chemistry)+row("Games played",G.career.games)+row("Career points",G.career.points||0)+row("Assists",G.career.assists||0)+row("Defensive stops",G.career.stops||0)+row("Turnovers",G.career.turnovers||0))+card("CAREER RECORD",row("Wins",G.career.wins)+row("Draws",G.career.draws||0)+row("Losses",G.career.losses)+row("Recruitment offers",G.career.offers.length)+row("Recruitment readiness",recruitmentScore())+row("Academic eligibility",isAcademicallyEligible()?"Eligible":"At risk"))+card("NEXT STEP",'<p class="empty-note">Your basketball future depends on performance, academics, consistency and relationships — not one stat.</p><button class="small-btn primary" id="tryout-check">CHECK FOR OPPORTUNITIES</button>') ;if(n==="people"){let known=Object.entries(PEOPLE).filter(([id])=>!!(G.npcWorld.people[id]?.met||G.flags.metNPC?.[id]||G.memories[id]?.length));if(!known.length)return card("YOUR CIRCLE IS JUST BEGINNING",'<p class="empty-note">You have not met anyone yet. Explore the campus, follow your story and talk to people when your paths cross.</p>');let cards=known.map(([id,p])=>{let s=npcStatus(id),last=G.memories[id]?.[0]?.text||"You have only just crossed paths.";return card('<div class="known-person-head"><span class="known-person-avatar">'+npcPortraitSvg(id)+'</span><span>'+escape(p.name)+'<small>'+escape(p.role)+'</small></span></div>',row("Relationship",G.relationships[id]||0)+row("Currently",s.activity+" · "+s.place)+row("Availability",s.here?"At your location":"Not here right now.")+row("Last memory",last)+'<button class="small-btn" data-talk="'+id+'">TALK TO THEM</button>')}).join("");let edges=Object.values(G.npcWorld.connections).filter(e=>known.some(([id])=>id===e.a)&&known.some(([id])=>id===e.b));return cards+(edges.length?card("THEIR SOCIAL CIRCLE · CONNECTIONS YOU HAVE DISCOVERED",edges.map(e=>row(PEOPLE[e.a].name+" + "+PEOPLE[e.b].name,e.label+" · "+e.meetings+" shared moments")).join("")):"")}return card("MESSAGES",G.messages.map(m=>'<div class="phone-message"><b>'+escape(m.from)+'</b><p>'+escape(m.text)+'</p></div>').join("")||'<p class="empty-note">No messages yet.</p>')+card("PENDING INVITATIONS",Object.entries(G.npcWorld?.invites||{}).filter(([k,v])=>v.date===dateLabel()&&!v.attended&&!v.missed&&!v.declined&&v.accepted==null).map(([k,v])=>'<div class="phone-message"><b>'+escape(PEOPLE[v.from].name)+' · '+escape(PLACES[v.place]?.name||v.place)+'</b><p>'+escape(v.date)+' · You have been invited to spend time together.</p><button class="small-btn primary" data-invite-accept="'+escape(k)+'">ACCEPT</button> <button class="small-btn" data-invite-decline="'+escape(k)+'">DECLINE</button></div>').join("")||'<p class="empty-note">No pending invitations.</p>')+card("SOCIAL PRESENCE",row("Fame",G.life.fame)+row("Reputation",G.life.reputation))}
+function panelContent(n){if(n==="people"){ensureNpcWorld();updateNpcWorld()}let card=(t,b)=>'<article class="data-card"><h3>'+t+'</h3>'+b+'</article>',row=(a,b)=>'<div class="data-row"><span>'+a+'</span><b>'+b+'</b></div>',bar=(a,v)=>'<div class="stat-bar-row"><span>'+a+'</span><div class="stat-bar"><i style="width:'+v+'%"></i></div><b>'+v+'</b></div>';if(n==="physical")return card("PHYSICAL MEASUREMENTS",row("Height",G.player.height+" cm")+row("Weight",G.player.weight+" kg")+row("Wingspan",G.player.wingspan+" cm")+row("Position",G.player.position||"SF"))+card("CURRENT CONDITION",bar("ENERGY",G.life.energy)+bar("STAMINA",G.stats.stamina)+bar("FITNESS",G.stats.fitness)+row("Physical readiness",Math.round(G.life.energy*.35+G.stats.stamina*.3+G.stats.fitness*.35)+"/100")+row("Injury status",G.injury?.active?"Recovery / active":"Available"));if(n==="story")return storyPanelContent();if(n==="profile")return card("BASKETBALL & LIFE ATTRIBUTES",Object.entries(G.stats).map(([k,v])=>bar(k.toUpperCase(),v)).join(""))+card("IDENTITY",row("Name",escape(G.player.name))+row("Country",escape(G.player.country))+row("Hometown",escape(G.player.hometown||G.player.country))+row("Position",G.player.position||"SF")+row("Height",G.player.height+" cm")+row("Weight",G.player.weight+" kg")+row("Wingspan",G.player.wingspan+" cm")+row("Age",age())+row("Archetype",G.player.archetype)+row("Birthday",G.player.birthday.day+" "+MONTHS[G.player.birthday.month]+" "+G.player.birthday.year))+card("SCHOOL RECORD",row("Year",G.school.gradeLevel||"Sophomore · Grade 10")+row("Attendance",G.school.attendance+" days")+row("Mathematics",G.school.grades.math)+row("English",G.school.grades.english)+row("Science",G.school.grades.science))+card("LIFE RESOURCES",row("Cash",currencySymbol()+G.life.cash)+row("Fame",G.life.fame)+row("Reputation",G.life.reputation)+row("Legacy",G.life.legacy)+row("Energy",G.life.energy+"/100"));if(n==="career")return card("CURRENT CAREER",row("Team",G.career.team)+row("Role",G.career.role)+row("Life path",G.career.path||"Undecided")+row("Coach trust",G.career.coachTrust)+row("Team chemistry",G.career.chemistry)+row("Games played",G.career.games)+row("Career points",G.career.points||0)+row("Assists",G.career.assists||0)+row("Defensive stops",G.career.stops||0)+row("Turnovers",G.career.turnovers||0))+card("CAREER RECORD",row("Wins",G.career.wins)+row("Draws",G.career.draws||0)+row("Losses",G.career.losses)+row("Recruitment offers",G.career.offers.length)+row("Recruitment readiness",recruitmentScore())+row("Academic eligibility",isAcademicallyEligible()?"Eligible":"At risk"))+card("NEXT STEP",'<p class="empty-note">Your basketball future depends on performance, academics, consistency and relationships — not one stat.</p><button class="small-btn primary" id="tryout-check">CHECK FOR OPPORTUNITIES</button>') ;if(n==="people"){let known=Object.entries(PEOPLE).filter(([id])=>!!(G.npcWorld.people[id]?.met||G.flags.metNPC?.[id]||G.memories[id]?.length));if(!known.length)return card("YOUR CIRCLE IS JUST BEGINNING",'<p class="empty-note">You have not met anyone yet. Explore the campus, follow your story and talk to people when your paths cross.</p>');let cards=known.map(([id,p])=>{let s=npcStatus(id),last=G.memories[id]?.[0]?.text||"You have only just crossed paths.";return card('<div class="known-person-head"><span class="known-person-avatar">'+npcPortraitSvg(id)+'</span><span>'+escape(p.name)+'<small>'+escape(p.role)+'</small></span></div>',row("Relationship",G.relationships[id]||0)+row("Currently",s.activity+" · "+s.place)+row("Availability",s.here?"At your location":"Not here right now.")+row("Last memory",last)+'<button class="small-btn" data-talk="'+id+'">TALK TO THEM</button>')}).join("");let edges=Object.values(G.npcWorld.connections).filter(e=>known.some(([id])=>id===e.a)&&known.some(([id])=>id===e.b));return cards+(edges.length?card("THEIR SOCIAL CIRCLE · CONNECTIONS YOU HAVE DISCOVERED",edges.map(e=>row(PEOPLE[e.a].name+" + "+PEOPLE[e.b].name,e.label+" · "+e.meetings+" shared moments")).join("")):"")}return card("MESSAGES",G.messages.map(m=>'<div class="phone-message"><b>'+escape(m.from)+'</b><p>'+escape(m.text)+'</p></div>').join("")||'<p class="empty-note">No messages yet.</p>')+card("PENDING INVITATIONS",Object.entries(G.npcWorld?.invites||{}).filter(([k,v])=>v.date===dateLabel()&&!v.attended&&!v.missed&&!v.declined&&v.accepted==null).map(([k,v])=>'<div class="phone-message"><b>'+escape(PEOPLE[v.from].name)+' · '+escape(PLACES[v.place]?.name||v.place)+'</b><p>'+escape(v.date)+' · You have been invited to spend time together.</p><button class="small-btn primary" data-invite-accept="'+escape(k)+'">ACCEPT</button> <button class="small-btn" data-invite-decline="'+escape(k)+'">DECLINE</button></div>').join("")||'<p class="empty-note">No pending invitations.</p>')+card("SOCIAL PRESENCE",row("Fame",G.life.fame)+row("Reputation",G.life.reputation))}
 function isAcademicallyEligible(){let g=G.school.grades;return G.stats.academics>=40&&(g.math+g.english+g.science)/3>=40&&(G.flags.missedSchool||0)<3}function recruitmentScore(){let o=["shooting","finishing","passing","defense","flair"].reduce((n,k)=>n+G.stats[k],0)/5;return Math.round(o*.55+G.stats.academics*.15+G.career.coachTrust*.2+G.career.games*.5)}function checkOpportunities(){if(G.story&&G.story.stage<20){toast("Your Arc 1 recruitment and scouting are story-led. Keep progressing through the season.");return}if(!isAcademicallyEligible()){toast("You are not academically eligible yet. Improve your grades and attendance.");G.messages.unshift({from:"SCOUT NETWORK",text:"Your current academic standing needs attention before we can put you forward.",date:dateLabel()});save();return}let score=recruitmentScore(),threshold=G.career.offers.length?78:58;if(score<threshold){toast("Not yet. Build your game, grades and coach trust.");G.messages.unshift({from:"SCOUT NETWORK",text:"No new opportunities yet. Keep developing and stay eligible.",date:dateLabel()});save();return}let teams=["Southside Select Academy","Metro Development Programme","Regional U18 Showcase"];let team=teams[Math.min(G.career.offers.length,teams.length-1)];if(G.career.offers.includes(team)){toast("You have already been invited by this programme.");return}G.career.offers.push(team);G.messages.unshift({from:"SCOUT NETWORK",text:"An invitation has arrived: "+team+" wants to evaluate you at an upcoming showcase. Your next choices matter.",date:dateLabel()});G.life.fame+=2;G.history.unshift({date:dateLabel(),event:"A new basketball opportunity: "+team+"."});modal("An opportunity opens",'<p class="lead">'+team+' has invited you to an evaluation. This is not a guaranteed contract — show up prepared and keep your schoolwork in order.</p><button class="small-btn primary" id="accept-opportunity">ADD TO MY CAREER</button>',"SCOUT NETWORK");$("accept-opportunity").onclick=()=>{G.career.team=team;G.career.role="Invited prospect";G.career.coachTrust=clamp(G.career.coachTrust+2);G.schedule.push({time:"16:00",name:team+" evaluation",date:dateLabel()});closeModal();panel("career");save();toast("Opportunity added to your career.")};save()}function makeSocialPost(){openSocialComposer()}function openSocialComposer(){if(G.flags.socialPostedToday){toast("You have already posted today. Let your last post breathe.");return}let last=G.history[0]?.event||"",opts=[["PHOTO","A snapshot from your current location.","Just another day in the story. 📸"],["LIFE UPDATE","A personal thought or everyday moment.","A lot happening lately. Taking it one day at a time."],["BASKETBALL","Training, the grind or game-day focus.","Back to work. The results will speak."],["WIN CELEBRATION","Celebrate a result on the court.","WE GOT IT DONE. More to come."],["NEW OPPORTUNITY","Share exciting career news.","A new door just opened. Let's see where it leads."],["PARTY / NIGHT OUT","A social night, party or live event.","Good people, good music. Needed this night."],["QUIET MOMENT","A calm photo or reflective thought.","Sometimes you just need a moment for yourself."],["RESPONSE","Address a rumour or public criticism.","I know what happened. I'm not letting other people write my story."]];let contextual=[];if(/(?:Pickup game|Westbridge prep game|National tournament final): win/i.test(last))contextual.push(opts[3]);if(/opportunity|invitation|evaluation/i.test(last))contextual.push(opts[4]);if(G.flags.socialMoment==="party"||G.place==="downtown"||G.place==="waterfront"||G.place==="park")contextual.push(opts[5]);if(G.flags.activeRumour&&!G.flags.activeRumour.resolved)contextual.unshift(opts[7]);let list=[...contextual,...opts.filter(o=>!contextual.includes(o))];let body='<p class="lead">Choose what your character shares. These are in-game posts, not real uploads.</p><div class="social-post-options">'+list.map(o=>'<button class="social-post-option" data-post="'+opts.indexOf(o)+'"><b>'+o[0]+'</b><span>'+o[1]+'</span><small>“'+o[2]+'”</small></button>').join("")+'</div><p class="empty-note">Your post can build followers and fame. Different audiences may react differently as your reputation grows.</p>';modal("Create a social post",body,"YOUR SOCIAL FEED");document.querySelectorAll("[data-post]").forEach(btn=>btn.onclick=()=>publishSocialPost(+btn.dataset.post,opts))}
 function publishSocialPost(index,opts){if(G.flags.socialPostedToday){toast("You have already posted today.");return}let o=opts[index];if(!o)return;G.flags.socialPostedToday=true;G.social=G.social||{posts:0,lastPostDay:0,followers:0};G.social.posts++;let gain=Math.max(1,Math.floor(G.life.fame/3)+1)+(o[0]==="WIN CELEBRATION"&&/(?:Pickup game|Westbridge prep game|National tournament final): win/i.test(G.history[0]?.event||"")?2:0);G.social.followers+=gain;G.life.fame+=1;G.life.energy=clamp(G.life.energy-2);G.social.lastCaption=o[2];G.social.lastType=o[0];if(o[0]==="RESPONSE"&&G.flags.activeRumour&&!G.flags.activeRumour.resolved){G.flags.activeRumour.resolved=true;G.life.reputation+=1;G.messages.unshift({from:"CAMPUS CHAT",text:"Your response is circulating. Some people accept it; others keep talking. The rumour has not disappeared, but you have addressed it.",date:dateLabel()})}G.social.feed=G.social.feed||[];G.social.feed.unshift({date:dateLabel(),type:o[0],caption:o[2],place:PLACES[G.place]?.name||"Southside"});G.social.feed=G.social.feed.slice(0,20);G.history.unshift({date:dateLabel(),event:"You posted to social media: "+o[0].toLowerCase()+"."});G.messages.unshift({from:"SOCIAL",text:"Your "+o[0].toLowerCase()+" is live. "+gain+" new follower"+(gain===1?"":"s")+".",date:dateLabel()});addTime(5);save();closeModal();openPhone();toast("Post published.")}
 
