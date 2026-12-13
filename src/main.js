@@ -273,7 +273,7 @@ function refreshMatchHud(){
 }
 function simulatePossession(m,team){
  const home=team==="home",roster=home?m.homeRoster:m.awayRoster,opp=home?m.awayRoster:m.homeRoster;
- const ratings=home?((G.stats.shooting+G.stats.finishing+G.stats.passing+G.stats.flair)/4):m.opponentRating,momentum=clamp(m.momentum||0,-2,2)*(home?1:-1);
+ const ratings=home?((G.stats.shooting+G.stats.finishing+G.stats.passing+G.stats.flair)/4):m.opponentRating,momentum=Math.max(-4,Math.min(4,m.momentum||0))*(home?1:-1);
  const chance=clamp(.43+(ratings-60)*.004+momentum*.045,.24,.68),shooter=roster[Math.floor(Math.random()*5)],assister=roster[Math.floor(Math.random()*5)],defender=opp[Math.floor(Math.random()*5)];
  if(Math.random()<.12)shooter.to++;if(Math.random()<.16)defender.stl++;
  if(Math.random()<chance){
@@ -333,16 +333,17 @@ function resolve(type){
  if(offense){
   skill=type==="attack"?s.finishing*.58+s.flair*.27+s.fitness*.15:type==="pass"?s.passing*.72+G.career.chemistry*.28:type==="screen"?s.passing*.42+s.flair*.33+s.confidence*.25:s.shooting*.5+s.discipline*.3+s.flair*.2;
   ok=skill*energyFactor*fatigueFactor+Math.random()*28>(SETTINGS.difficulty==="easy"?47:SETTINGS.difficulty==="hard"?59:53);
-  if(ok){m.momentum=clamp((m.momentum||0)+.72,4);if(type==="attack"){let made=Math.random()<.55;m.homeRoster[0].fga++;if(made){m.homeRoster[0].fgm++;m.homeRoster[0].pts+=2;m.score+=2;m.playerPoints+=2;line="You beat the first defender and finish at the rim. Two points on the board."}else line="You get downhill and draw help. The defence collapses, creating space for the team."}else if(type==="pass"){m.homeRoster[0].ast++;m.assists++;line="You draw help and find the open teammate. Your team gets a better look."}else if(type==="screen")line="Your screen creates a mismatch and opens the floor for the team.";else line="You reset the offence and help the team find a cleaner look."}
-  else{m.momentum=clamp((m.momentum||0)-.58,4);m.homeRoster[0].to++;m.turnovers++;line=type==="attack"?"The help defender cuts off the lane. The possession breaks down.":type==="pass"?"The defence disrupts your pass. Your team has to recover.":type==="screen"?"They switch the screen and take away the first option.":"The defence stays home and forces a difficult late-clock possession."}
+  if(ok){m.momentum=Math.max(-4,Math.min(4,(m.momentum||0)+.72));if(type==="attack"){let made=Math.random()<.55;m.homeRoster[0].fga++;if(made){m.homeRoster[0].fgm++;m.homeRoster[0].pts+=2;m.score+=2;m.playerPoints+=2;line="You beat the first defender and finish at the rim. Two points on the board."}else line="You get downhill and draw help. The defence collapses, creating space for the team."}else if(type==="pass"){m.homeRoster[0].ast++;m.assists++;line="You draw help and find the open teammate. Your team gets a better look."}else if(type==="screen")line="Your screen creates a mismatch and opens the floor for the team.";else line="You reset the offence and help the team find a cleaner look."}
+  else{m.momentum=Math.max(-4,Math.min(4,(m.momentum||0)-.58));m.homeRoster[0].to++;m.turnovers++;line=type==="attack"?"The help defender cuts off the lane. The possession breaks down.":type==="pass"?"The defence disrupts your pass. Your team has to recover.":type==="screen"?"They switch the screen and take away the first option.":"The defence stays home and forces a difficult late-clock possession."}
  }else{
   skill=type==="contain"?s.defense*.62+s.fitness*.2+s.discipline*.18:type==="intercept"?s.defense*.48+s.flair*.24+s.confidence*.28:type==="protect"?s.defense*.7+s.fitness*.3:s.defense*.48+G.career.chemistry*.3+s.passing*.22;
   ok=skill*energyFactor*fatigueFactor+Math.random()*30>(SETTINGS.difficulty==="easy"?49:SETTINGS.difficulty==="hard"?62:55);
-  if(ok){m.momentum=clamp((m.momentum||0)+.78,4);m.stops++;if(type==="intercept"){m.homeRoster[0].stl++;line="You read the passer and break up the action."}else line=type==="contain"?"You stay in front and force the offence away from its first option.":type==="protect"?"You rotate across and contest the drive at the rim.":"The switch is clean and your team contains the mismatch."}
-  else{m.momentum=clamp((m.momentum||0)-.68,4);line=type==="intercept"?"They fake the pass and attack the space you left.":type==="contain"?"The guard gets a step and creates an advantage.":type==="protect"?"The kick-out finds space on the perimeter.":"The late switch leaves a mismatch for them to attack."}
+  if(ok){m.momentum=Math.max(-4,Math.min(4,(m.momentum||0)+.78));m.stops++;if(type==="intercept"){m.homeRoster[0].stl++;line="You read the passer and break up the action."}else line=type==="contain"?"You stay in front and force the offence away from its first option.":type==="protect"?"You rotate across and contest the drive at the rim.":"The switch is clean and your team contains the mismatch."}
+  else{m.momentum=Math.max(-4,Math.min(4,(m.momentum||0)-.68));line=type==="intercept"?"They fake the pass and attack the space you left.":type==="contain"?"The guard gets a step and creates an advantage.":type==="protect"?"The kick-out finds space on the perimeter.":"The late switch leaves a mismatch for them to attack."}
   if(!ok&&Math.random()<.18){m.awayRoster[Math.floor(Math.random()*5)].pts+=2;m.opp+=2}
  }
  G.life.energy=clamp(G.life.energy-.8);s.stamina=clamp(s.stamina-.55);m.lastAction=line;m.busy=false;m.paused=false;m.nextDecisionAt=m.elapsed+30;
+ $("match-options").querySelectorAll("button").forEach(btn=>{btn.disabled=true});$("match-options").innerHTML='<p class="live-hint">PLAY RESOLVED · BOTH TEAMS ARE PLAYING. The next decision will appear when the game reaches another key moment.</p>';
  soundEffect(offense&&ok?"swish":!offense&&ok?"cheer":"bounce");refreshMatchHud();renderHud();setTimeout(()=>{if(G.match)resumeMatchClock()},450);
 }
 function finishMatch(){
