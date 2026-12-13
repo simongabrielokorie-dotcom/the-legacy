@@ -26,3 +26,6 @@
 
 /* Phase 2: NPC lives and relationship network */
 .data-card .data-row{gap:12px}.data-card .data-row span{max-width:48%}.data-card .data-row b{max-width:52%;text-align:right;line-height:1.45}
+
+/* Phase 3: authored conversations and invitation decisions */
+.conversation-options{display:grid;gap:9px;margin-top:16px}.conversation-options .choice-btn{width:100%;text-align:left}.phone-message .small-btn{margin:5px 5px 0 0}.phone-message .small-btn.primary{background:var(--lime);color:#15200c}
