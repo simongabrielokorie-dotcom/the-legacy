@@ -723,3 +723,5 @@ body{overflow-x:hidden}
 .continue-story-btn{width:100%;margin-top:12px;padding:13px;font-size:10px;letter-spacing:.08em}.continue-story-btn:disabled{opacity:.55;cursor:default}
 .quarter-break-coach{padding:14px 16px;margin:12px 0;background:#202d38;border-left:3px solid var(--lime)}.quarter-break-coach small{font:9px var(--mono);color:var(--lime);letter-spacing:.1em}.quarter-break-coach p{margin:8px 0 0;color:#e5e9ec;font-size:13px;line-height:1.65}.break-stats-heading{font:9px var(--mono);color:#d8b27d;letter-spacing:.12em;margin:18px 0 8px}
 @media(max-width:600px){.light-novel-page{min-height:190px;padding:16px}.novel-page-content{font-size:14px;line-height:1.85;min-height:120px}.novel-navigation .small-btn{padding:10px 14px}}
+
+/* Ensure this full narrative transition stylesheet is included in the latest Pages deployment. */
