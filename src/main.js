@@ -254,70 +254,107 @@ function matchTurn(){
  '<div class="match-log" id="live-log">'+escape(m.lastAction||"The teams settle into the next possession.")+'</div><div class="match-stat-strip">'+statPanel+'</div><p class="match-read-label">'+(offense?"YOUR POSSESSION · MAKE THE READ":"DEFENSIVE POSSESSION · CHOOSE YOUR ASSIGNMENT")+'</p><div id="match-options" class="choice-list"></div><p class="live-hint">'+(m.formal?"Four key moments per quarter. The full game is compressed into 16 decisions.":"Quick pickup run. First to 11, win by 2.")+' Your ratings and decisions shape the result.</p>',"CHOICE-BASED BASKETBALL");
  opts.forEach(o=>{let btn=document.createElement("button");btn.className="choice-btn";let formula=o[2]==="attack"?"Finishing + flair":o[2]==="pass"?"Passing + chemistry":o[2]==="screen"?"Passing + flair":o[2]==="reset"?"Shooting + discipline":o[2]==="contain"?"Defence + fitness":o[2]==="intercept"?"Defence + awareness":o[2]==="protect"?"Defence + strength":"Defence + communication";btn.innerHTML="<div>"+escape(o[0])+"<small>"+escape(o[1])+"</small><span class=\"action-cost\">KEY RATINGS: "+formula+"</span></div>";btn.onclick=()=>resolve(o[2]);$("match-options").appendChild(btn)});
 }
-function simulateGameSegment(m){
- const avg=(G.stats.shooting+G.stats.finishing+G.stats.passing+G.stats.defense+G.stats.fitness)/5;
- const homeRating=clamp(avg,25,95),awayRating=m.opponentRating||Math.round(54+Math.random()*18),momentum=clamp(m.momentum||0,-2,2);
- const homeChance=clamp(.57+(homeRating-awayRating)*.006+momentum*.035,.38,.76);
- const awayChance=clamp(.57+(awayRating-homeRating)*.006-momentum*.035,.38,.76);
- const run={home:0,away:0};
- for(let i=0;i<3;i++){
-  if(Math.random()<homeChance){let pts=Math.random()<.19?3:2;m.score+=pts;run.home+=pts;if(Math.random()<.23)m.playerPoints+=pts}
-  if(Math.random()<awayChance){let pts=Math.random()<.19?3:2;m.opp+=pts;run.away+=pts}
+function makeMatchRoster(m){
+ const names=["Darius Cole","Andre Williams","Malik Johnson","Jordan Hayes","Tariq Mensah","Noah Bennett","Isaiah Brooks","Ethan Carter","Micah Davis","Luca Romano","Daniel Okafor","Kofi Mensah","Jaylen Price","Mateo Silva","Chris Walker","Amir Hassan","Elijah Reed","Samuel Costa","Marcus Hill","Theo Martin"];
+ const positions=["PG","SG","SF","PF","C"],used=new Set([G.player.name]);
+ const pickName=()=>{let pool=names.filter(n=>!used.has(n));let n=pool[Math.floor(Math.random()*pool.length)]||("Player "+(used.size+1));used.add(n);return n};
+ const make=(team,index,isUser)=>({id:team+"-"+index,name:isUser?G.player.name:pickName(),position:isUser?(G.player.position||"SF"):positions[index],pts:0,reb:0,ast:0,stl:0,blk:0,to:0,min:0,fgm:0,fga:0,isUser});
+ m.homeRoster=Array.from({length:5},(_,i)=>make("home",i,i===0));m.awayRoster=Array.from({length:5},(_,i)=>make("away",i,false));m.homeRoster[0].position=G.player.position||"SF";
+}
+function matchBoxScore(m){
+ const team=(title,roster)=>'<section class="box-team"><h3>'+title+'</h3><div class="box-scroll"><table class="box-table"><thead><tr><th>PLAYER</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th></tr></thead><tbody>'+roster.map(p=>'<tr class="'+(p.isUser?"box-user":"")+'"><td><b>'+escape(p.name)+'</b><small>'+p.position+'</small></td><td>'+p.pts+'</td><td>'+p.reb+'</td><td>'+p.ast+'</td><td>'+p.stl+'</td><td>'+p.blk+'</td><td>'+p.to+'</td></tr>').join("")+'</tbody></table></div></section>';
+ return team("YOUR TEAM",m.homeRoster)+team("OPPONENTS",m.awayRoster);
+}
+function refreshMatchHud(){
+ const m=G.match;if(!m)return;const put=(id,v)=>{let el=$(id);if(el)el.textContent=v};
+ put("live-home-score",m.score);put("live-away-score",m.opp);put("live-clock",formatMatchTime(600-m.elapsed));put("live-period",m.elapsed<300?"1ST HALF":"2ND HALF");
+ put("live-momentum",m.momentum>=.65?"YOUR TEAM HAS MOMENTUM":m.momentum<=-.65?"OPPONENTS HAVE MOMENTUM":"GAME IN BALANCE");put("live-log",m.lastAction||"The teams are finding their rhythm.");
+ const panel=$("box-score-content");if(panel&&!panel.hidden)panel.innerHTML=matchBoxScore(m);
+}
+function simulatePossession(m,team){
+ const home=team==="home",roster=home?m.homeRoster:m.awayRoster,opp=home?m.awayRoster:m.homeRoster;
+ const ratings=home?((G.stats.shooting+G.stats.finishing+G.stats.passing+G.stats.flair)/4):m.opponentRating,momentum=clamp(m.momentum||0,-2,2)*(home?1:-1);
+ const chance=clamp(.43+(ratings-60)*.004+momentum*.045,.24,.68),shooter=roster[Math.floor(Math.random()*5)],assister=roster[Math.floor(Math.random()*5)],defender=opp[Math.floor(Math.random()*5)];
+ if(Math.random()<.12)shooter.to++;if(Math.random()<.16)defender.stl++;
+ if(Math.random()<chance){
+  let three=Math.random()<.24,pts=three?3:2;if(home)m.score+=pts;else m.opp+=pts;
+  shooter.pts+=pts;shooter.fgm++;shooter.fga++;if(assister!==shooter&&Math.random()<.68)assister.ast++;
+  if(home&&shooter.isUser)m.playerPoints+=pts;if(home&&assister.isUser&&assister!==shooter)m.assists++;
+ }else{shooter.fga++;if(Math.random()<.23)defender.reb++;else if(Math.random()<.23)shooter.reb++}
+ if(Math.random()<.12)roster[Math.floor(Math.random()*5)].reb++;if(Math.random()<.035)defender.blk++;
+}
+function simulateLiveSecond(m){
+ m.elapsed++;
+ if(m.elapsed%10===0){simulatePossession(m,"home");simulatePossession(m,"away");G.life.energy=clamp(G.life.energy-.035);G.stats.stamina=clamp(G.stats.stamina-.025)}
+ if(m.elapsed>=600){clearInterval(m.clockTimer);m.clockTimer=null;finishMatch();return}
+ if(m.elapsed===300){
+  clearInterval(m.clockTimer);m.clockTimer=null;m.paused=true;G.life.energy=clamp(G.life.energy+6);G.stats.stamina=clamp(G.stats.stamina+4);
+  modal("HALFTIME",'<div class="match-score"><div><span>YOUR TEAM</span><strong>'+m.score+'</strong></div><div><span>HALF</span><strong>1 / 2</strong></div><div><span>OPPONENTS</span><strong>'+m.opp+'</strong></div></div>'+matchBoxScore(m)+'<div class="court-dialogue"><div class="court-speaker-face">'+npcPortraitSvg("marcus")+'</div><div><small>COACH · HALFTIME TALK</small><b>'+(m.score>=m.opp?"We have the edge. Keep making the right reads.":"We are still in this. Win the next few possessions and shift the momentum.")+'</b><p>Energy '+Math.round(G.life.energy)+'% · Stamina '+Math.round(G.stats.stamina)+'%.</p></div></div><button class="small-btn primary" id="quarter-continue">START SECOND HALF</button>',"5:00 PLAYED · 5:00 REMAINING");
+  $("quarter-continue").onclick=()=>{closeModal();m.paused=false;m.nextDecisionAt=m.elapsed+25;resumeMatchClock()};return;
  }
- m.lastRun=run;m.momentum=momentum*.58;return run;
+ if(m.elapsed>=m.nextDecisionAt&&!m.paused){clearInterval(m.clockTimer);m.clockTimer=null;m.paused=true;m.pos++;matchTurn()}
+ refreshMatchHud();
+}
+function resumeMatchClock(){const m=G.match;if(!m||m.clockTimer||m.elapsed>=600)return;m.paused=false;m.clockTimer=setInterval(()=>{if(!G.match||m.paused)return;simulateLiveSecond(m)},250)}
+function startMatch(){
+ soundEffect("whistle");let arcMode=G.flags.nextMatchMode||G.flags.arcMatchMode||"pickup";delete G.flags.nextMatchMode;
+ let formal=arcMode==="national-final"||arcMode==="prep-season";
+ G.match={pos:1,score:0,opp:0,playerPoints:0,assists:0,stops:0,turnovers:0,elapsed:0,arcMode,formal,phase:"live",busy:false,paused:true,clockTimer:null,nextDecisionAt:30,opponentRating:Math.round(54+Math.random()*18),momentum:0,lastAction:"Tip-off. Your first decision can set the tone."};
+ makeMatchRoster(G.match);gameAudioStart();matchTurn();
+}
+function formatMatchTime(seconds){return String(Math.floor(Math.max(0,seconds)/60)).padStart(2,"0")+":"+String(Math.max(0,seconds)%60).padStart(2,"0")}
+function liveCourtSvg(m,offense){
+ const blue=[[20,32],[35,22],[38,49],[22,68],[10,49]],red=[[80,32],[65,22],[62,49],[78,68],[90,49]];
+ const player=(p,i,team)=>'<g transform="translate('+p[0]+' '+p[1]+')"><ellipse cy="5" rx="3.5" ry="1.7" fill="#000" opacity=".3"/><circle cy="-2" r="3.2" fill="'+(team==="blue"?"#dce7bd":"#e7c2ad")+'" stroke="#fff" stroke-width=".65"/><path d="M-3.8 2Q-4 -1 0 -1Q4 -1 3.8 2L3 7H-3Z" fill="'+(team==="blue"?"#315a91":"#a83f45")+'" stroke="#fff" stroke-width=".45"/><text y="4.3" text-anchor="middle" font-size="2.8" font-weight="700" fill="#fff">'+(i===0?"★":i+1)+'</text></g>';
+ let shift=(m.pos%3)*1.5,home=blue.map((p,i)=>player([p[0]+(offense?shift:-shift),p[1]],i,"blue")).join(""),away=red.map((p,i)=>player([p[0]+(offense?-shift:shift),p[1]],i,"red")).join(""),ballX=offense?31+(m.pos%3)*3:69-(m.pos%3)*3;
+ return '<svg class="full-court-svg" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Full basketball court with ten players"><defs><linearGradient id="woodFloor" x2="0" y2="1"><stop stop-color="#c78e5e"/><stop offset="1" stop-color="#98603d"/></linearGradient><pattern id="woodGrain" width="12" height="8" patternUnits="userSpaceOnUse"><path d="M0 2H12M0 6H12" stroke="#75472e" stroke-opacity=".16" stroke-width=".35"/></pattern></defs><rect width="100" height="100" fill="url(#woodFloor)"/><rect width="100" height="100" fill="url(#woodGrain)"/><rect x="2" y="3" width="96" height="94" fill="none" stroke="#f8e6c6" stroke-width=".8"/><path d="M50 3V97M50 34A16 16 0 0 0 50 66M2 25H17V75H2M98 25H83V75H98" fill="none" stroke="#f8e6c6" stroke-width=".8"/><circle cx="50" cy="50" r="8" fill="none" stroke="#f8e6c6" stroke-width=".8"/><path d="M17 25Q38 50 17 75M83 25Q62 50 83 75" fill="none" stroke="#f8e6c6" stroke-width=".8"/>'+home+away+'<circle cx="'+ballX+'" cy="48" r="2" fill="#f3a23b" stroke="#4d2e16" stroke-width=".55"/></svg>';
+}
+function matchTutorialCard(m){
+ if(m.arcMode!=="national-final")return "";const lessons={1:["FIRST POSSESSION · OFFENCE","You control key moments, not every movement. Your team keeps playing between decisions. Choose the action that best fits the situation."],2:["DEFENSIVE POSSESSION","Contain the ball-handler, read a pass, protect the paint or switch a screen. A good defensive decision can swing momentum."],3:["TEAM BASKETBALL","Passing and screens create opportunities for teammates. You do not need to score every time to help your team."],4:["READ THE GAME","Choose based on the opponent's action. Protect the rim against drives; contain or switch against isolation; intercept only when you can read the pass."],5:["MOMENTUM & STAMINA","Your decision affects team momentum. Success gives your side a boost; mistakes can give the opponent an opening. Energy and stamina influence your effectiveness."],6:["LIVE GAME FLOW","The clock runs between your decisions. Both teams simulate possessions and the score updates live. Use BOX SCORE to inspect individual performances."]};
+ const lesson=lessons[m.pos];if(!lesson)return "";return '<aside class="match-tutorial"><small>GAME GUIDE · '+lesson[0]+'</small><p>'+lesson[1]+'</p><span>TIP '+m.pos+' / 6</span></aside>';
+}
+function matchTurn(){
+ let m=G.match;if(!m)return;m.paused=true;m.busy=false;let offense=m.pos%2===1,s=G.stats;
+ const attacks=[["Attack the gap","Beat the first defender and finish at the rim","attack"],["Create for a teammate","Draw help and find the open player","pass"],["Use a screen","Use the pick to create a clean advantage","screen"],["Pull up in space","Take the open mid-range look","reset"]];
+ const defenses=[["Stay in front","Keep your matchup in front; force a contested shot","contain"],["Jump the passing lane","Read the passer and disrupt the ball","intercept"],["Protect the paint","Help at the rim without abandoning the corner","protect"],["Call for a switch","Communicate and take the ball-handler","switch"]];
+ let opts=offense?attacks:defenses,opponentLooks=["Their point guard uses a high screen and turns the corner.","The ball swings to the wing while a forward cuts behind your defence.","Their guard slows down and tries to isolate you one-on-one.","A high screen creates a mismatch on the right side.","The weak-side shooter drifts to the corner as the big rolls to the rim.","The opponent fakes a handoff and attacks the space behind it."];
+ let opponentStory=offense?["Your team settles into half-court offence. Your defender is leaning on your strong hand.","A teammate calls for the ball as the defence loads toward you.","The defence changes its coverage. Read the space before committing.","The shot clock is winding down; your team needs a decisive action."][Math.floor(Math.random()*4)]:opponentLooks[Math.floor(Math.random()*opponentLooks.length)];
+ let stat=(label,val)=>'<span class="match-stat"><small>'+label+'</small><b>'+Math.round(val)+'</b></span>',statPanel=offense?stat("FINISHING",s.finishing)+stat("PASSING",s.passing)+stat("FLAIR",s.flair)+stat("ENERGY",G.life.energy):stat("DEFENCE",s.defense)+stat("FITNESS",s.fitness)+stat("DISCIPLINE",s.discipline)+stat("ENERGY",G.life.energy);
+ let title=m.arcMode==="national-final"?"National tournament final":m.arcMode==="prep-season"?"Westbridge prep game":"Pickup run",clock=formatMatchTime(600-m.elapsed),face=npcPortraitSvg("marcus");
+ let court='<div class="gameplay-scene"><div class="gym-backdrop"><span>'+(m.arcMode==="national-final"?"NATIONAL YOUTH CHAMPIONSHIP":"WESTBRIDGE PREPARATORY")+'</span><b>'+(m.arcMode==="national-final"?"CHAMPIONSHIP FINAL":"HOME COURT")+'</b><i>◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉</i></div><div class="live-court '+(offense?"your-possession":"opponent-drive")+'">'+liveCourtSvg(m,offense)+'<div class="court-key"><span><i class="home-dot"></i> YOUR TEAM · 5</span><span><i class="away-dot"></i> OPPONENTS · 5</span></div></div><div class="court-dialogue"><div class="court-speaker-face">'+face+'</div><div><small>'+(offense?"ASSISTANT COACH · SIDELINE":"DEFENSIVE ASSIGNMENT · COACH")+'</small><b>'+(offense?"“Make the right read. Don't force it.”":"“See the ball and your man. Talk through the screen!”")+'</b><p>'+escape(opponentStory)+'</p></div></div></div>';
+ modal(title+' · '+(offense?"OFFENCE":"DEFENCE"),matchTutorialCard(m)+'<div class="live-match-head"><div class="live-score"><small>YOUR TEAM</small><strong id="live-home-score">'+m.score+'</strong></div><div class="live-clock"><small>GAME CLOCK</small><strong id="live-clock">'+clock+'</strong><span id="live-period">'+(m.elapsed<300?"1ST HALF":"2ND HALF")+'</span></div><div class="live-score"><small>OPPONENTS</small><strong id="live-away-score">'+m.opp+'</strong></div></div><div class="live-momentum" id="live-momentum">GAME IN BALANCE</div>'+court+'<div class="match-log" id="live-log">'+escape(m.lastAction)+'</div><div class="match-stat-strip">'+statPanel+'</div><div class="match-actions"><button class="small-btn" id="box-score-toggle" type="button">BOX SCORE · PLAYER STATS</button></div><div id="box-score-content" class="box-score-content" hidden>'+matchBoxScore(m)+'</div><p class="match-read-label">'+(offense?"YOUR POSSESSION · MAKE THE READ":"DEFENSIVE POSSESSION · CHOOSE YOUR ASSIGNMENT")+'</p><div id="match-options" class="choice-list"></div><p class="live-hint">10-minute game · two 5-minute halves. The clock and score run live between your key decisions. Your choices shift team momentum.</p>',"LIVE BASKETBALL · 10-MINUTE GAME");
+ $("box-score-toggle").onclick=()=>{let box=$("box-score-content");box.hidden=!box.hidden;$("box-score-toggle").textContent=box.hidden?"BOX SCORE · PLAYER STATS":"HIDE BOX SCORE";if(!box.hidden)box.innerHTML=matchBoxScore(m)};
+ opts.forEach(o=>{let btn=document.createElement("button");btn.className="choice-btn";let formula=o[2]==="attack"?"Finishing + flair":o[2]==="pass"?"Passing + chemistry":o[2]==="screen"?"Passing + flair":o[2]==="reset"?"Shooting + discipline":o[2]==="contain"?"Defence + fitness":o[2]==="intercept"?"Defence + awareness":o[2]==="protect"?"Defence + strength":"Defence + communication";btn.innerHTML="<div>"+escape(o[0])+"<small>"+escape(o[1])+"</small><span class=\"action-cost\">KEY RATINGS: "+formula+"</span></div>";btn.onclick=()=>resolve(o[2]);$("match-options").appendChild(btn)});
 }
 function resolve(type){
- let m=G.match;if(!m||m.busy)return;
- let offense=m.pos%2===1,s=G.stats,energy=G.life.energy,skill=0,ok=false,line="",pts=0;
- const valid=offense?["attack","pass","screen","reset"]:["contain","intercept","protect","switch"];
- if(!valid.includes(type)){m.busy=false;return}
- m.busy=true;
- let fatigue=G.stats.stamina||70,energyFactor=.88+(energy/100)*.12,fatigueFactor=.9+(fatigue/100)*.1;
+ let m=G.match;if(!m||m.busy||!m.paused)return;let offense=m.pos%2===1,s=G.stats,energy=G.life.energy,skill=0,ok=false,line="";
+ const valid=offense?["attack","pass","screen","reset"]:["contain","intercept","protect","switch"];if(!valid.includes(type))return;m.busy=true;
+ let fatigue=s.stamina||70,energyFactor=.88+(energy/100)*.12,fatigueFactor=.9+(fatigue/100)*.1;
  if(offense){
   skill=type==="attack"?s.finishing*.58+s.flair*.27+s.fitness*.15:type==="pass"?s.passing*.72+G.career.chemistry*.28:type==="screen"?s.passing*.42+s.flair*.33+s.confidence*.25:s.shooting*.5+s.discipline*.3+s.flair*.2;
-  let difficulty=SETTINGS.difficulty==="easy"?47:SETTINGS.difficulty==="hard"?59:53;
-  ok=skill*energyFactor*fatigueFactor+Math.random()*28>difficulty;
-  if(ok){m.momentum=clamp((m.momentum||0)+.72,-2,2);if(type==="attack"){if(Math.random()<.55)m.playerPoints+=2;line="You beat the first defender and collapse the defence. Your team has an advantage; the possession continues."}else if(type==="pass"){m.assists++;line="You draw help and move the ball. Your teammates get a better look."}else if(type==="screen"){line="Your screen creates a mismatch and opens the floor for the team."}else{line="You make the extra pass and reset the offence into a better look."}}
-  else{m.momentum=clamp((m.momentum||0)-.58,-2,2);m.turnovers++;line=type==="attack"?"The help defender cuts off the lane. Your team has to recover.":type==="pass"?"The defence disrupts the passing lane and forces your team to reset.":type==="screen"?"They switch the screen and take away the first option.":"The defence stays home and forces a difficult late-clock possession."}
+  ok=skill*energyFactor*fatigueFactor+Math.random()*28>(SETTINGS.difficulty==="easy"?47:SETTINGS.difficulty==="hard"?59:53);
+  if(ok){m.momentum=clamp((m.momentum||0)+.72,4);if(type==="attack"){let made=Math.random()<.55;m.homeRoster[0].fga++;if(made){m.homeRoster[0].fgm++;m.homeRoster[0].pts+=2;m.score+=2;m.playerPoints+=2;line="You beat the first defender and finish at the rim. Two points on the board."}else line="You get downhill and draw help. The defence collapses, creating space for the team."}else if(type==="pass"){m.homeRoster[0].ast++;m.assists++;line="You draw help and find the open teammate. Your team gets a better look."}else if(type==="screen")line="Your screen creates a mismatch and opens the floor for the team.";else line="You reset the offence and help the team find a cleaner look."}
+  else{m.momentum=clamp((m.momentum||0)-.58,4);m.homeRoster[0].to++;m.turnovers++;line=type==="attack"?"The help defender cuts off the lane. The possession breaks down.":type==="pass"?"The defence disrupts your pass. Your team has to recover.":type==="screen"?"They switch the screen and take away the first option.":"The defence stays home and forces a difficult late-clock possession."}
  }else{
   skill=type==="contain"?s.defense*.62+s.fitness*.2+s.discipline*.18:type==="intercept"?s.defense*.48+s.flair*.24+s.confidence*.28:type==="protect"?s.defense*.7+s.fitness*.3:s.defense*.48+G.career.chemistry*.3+s.passing*.22;
-  let difficulty=SETTINGS.difficulty==="easy"?49:SETTINGS.difficulty==="hard"?62:55;
-  ok=skill*energyFactor*fatigueFactor+Math.random()*30>difficulty;
-  if(ok){m.momentum=clamp((m.momentum||0)+.78,-2,2);m.stops++;line=type==="contain"?"You stay in front and force the offence away from its first option.":type==="intercept"?"You read the passer and break up the action.":type==="protect"?"You rotate across and contest the drive at the rim.":"The switch is clean and your team contains the mismatch."}
-  else{m.momentum=clamp((m.momentum||0)-.68,-2,2);line=type==="intercept"?"They fake the pass and attack the space you left.":type==="contain"?"The guard gets a step and creates an advantage.":type==="protect"?"The kick-out finds space on the perimeter.":"The late switch leaves a mismatch for them to attack."}
+  ok=skill*energyFactor*fatigueFactor+Math.random()*30>(SETTINGS.difficulty==="easy"?49:SETTINGS.difficulty==="hard"?62:55);
+  if(ok){m.momentum=clamp((m.momentum||0)+.78,4);m.stops++;if(type==="intercept"){m.homeRoster[0].stl++;line="You read the passer and break up the action."}else line=type==="contain"?"You stay in front and force the offence away from its first option.":type==="protect"?"You rotate across and contest the drive at the rim.":"The switch is clean and your team contains the mismatch."}
+  else{m.momentum=clamp((m.momentum||0)-.68,4);line=type==="intercept"?"They fake the pass and attack the space you left.":type==="contain"?"The guard gets a step and creates an advantage.":type==="protect"?"The kick-out finds space on the perimeter.":"The late switch leaves a mismatch for them to attack."}
+  if(!ok&&Math.random()<.18){m.awayRoster[Math.floor(Math.random()*5)].pts+=2;m.opp+=2}
  }
- if(m.formal){let run=simulateGameSegment(m);line+=" The teams trade possessions during the next stretch ("+run.home+"–"+run.away+")."}
- else if(offense){if(ok){pts=type==="reset"?(Math.random()<.25?3:2):2;m.score+=pts;if(type==="attack")m.playerPoints+=2;else if(type==="pass")m.assists++}else{m.turnovers++;if(Math.random()<.28)m.opp+=2}}
- else if(ok)m.stops++;else m.opp+=Math.random()<.22?3:2;
- G.life.energy=clamp(G.life.energy-(m.formal?0.65:1.5));G.stats.stamina=clamp(G.stats.stamina-(m.formal?0.45:1));
- m.lastAction=line;m.elapsed+=m.formal?120:24;m.quarterPossessions++;m.pos++;
- soundEffect(offense&&ok?"swish":!offense&&ok?"cheer":"bounce");renderHud();
- setTimeout(()=>{
-  if(!G.match)return;
-  if(!m.formal&&((m.score>=11&&m.score-m.opp>=2)||(m.opp>=11&&m.opp-m.score>=2)||m.score>=15||m.opp>=15)){finishMatch();return}
-  if(m.formal&&m.quarterPossessions>=4){
-   m.quarterPossessions=0;if(m.quarter>=4){finishMatch();return}
-   let completed=m.quarter;m.quarter++;
-   if(completed===2){G.life.energy=clamp(G.life.energy+7);G.stats.stamina=clamp(G.stats.stamina+5)}
-   let headline=completed===2?"HALFTIME":"END OF QUARTER "+completed;
-   let coachLine=completed===2?(m.score>=m.opp?"Coach catches your eye. “Good half. Stay composed — they will adjust.”":"Coach gathers the group. “Reset. We need better decisions and more communication.”"):["Coach calls out the next matchup. The game is moving quickly.","Your teammates exchange a few words before the next quarter."][Math.floor(Math.random()*2)];
-   modal(headline,'<div class="match-score"><div><span>YOUR TEAM</span><strong>'+m.score+'</strong></div><div><span>AFTER Q'+completed+'</span><strong>'+completed+'/4</strong></div><div><span>OPPONENTS</span><strong>'+m.opp+'</strong></div></div><div class="court-dialogue"><div class="court-speaker-face">'+npcPortraitSvg("marcus")+'</div><div><small>COACH · '+(completed===2?"HALFTIME TALK":"QUARTER BREAK")+'</small><b>'+escape(coachLine)+'</b><p>Energy '+Math.round(G.life.energy)+'% · Stamina '+Math.round(G.stats.stamina)+'%.</p></div></div><button class="small-btn primary" id="quarter-continue">BACK TO THE COURT</button>',completed===2?"LOCKER ROOM · HALFTIME":"QUARTER BREAK");
-   $("quarter-continue").onclick=()=>matchTurn();return;
-  }
-  matchTurn();
- },180);
+ G.life.energy=clamp(G.life.energy-.8);s.stamina=clamp(s.stamina-.55);m.lastAction=line;m.busy=false;m.paused=false;m.nextDecisionAt=m.elapsed+30;
+ soundEffect(offense&&ok?"swish":!offense&&ok?"cheer":"bounce");refreshMatchHud();renderHud();setTimeout(()=>{if(G.match)resumeMatchClock()},450);
 }
 function finishMatch(){
- let m=G.match,won=m.score>m.opp,lost=m.score<m.opp,draw=!won&&!lost;
+ let m=G.match;if(!m)return;if(m.clockTimer)clearInterval(m.clockTimer);let won=m.score>m.opp,lost=m.score<m.opp,draw=!won&&!lost;
  G.career.games++;G.career.points=(G.career.points||0)+m.playerPoints;G.career.assists=(G.career.assists||0)+m.assists;G.career.stops=(G.career.stops||0)+m.stops;G.career.turnovers=(G.career.turnovers||0)+m.turnovers;
  if(won)G.career.wins++;else if(lost)G.career.losses++;else G.career.draws=(G.career.draws||0)+1;
  G.career.coachTrust=clamp(G.career.coachTrust+(won?3:draw?2:1));G.career.chemistry=clamp(G.career.chemistry+2);G.life.reputation+=won?2:draw?1:0;G.life.fame+=won?1:0;G.stats.confidence=clamp(G.stats.confidence+(won?2:draw?1:0));
  let result=won?"win":lost?"loss":"draw",label=m.arcMode==="national-final"?"National tournament final":m.arcMode==="prep-season"?"Westbridge prep game":"Pickup game";
- G.history.unshift({date:dateLabel(),event:label+": "+result+" "+m.score+"–"+m.opp+" in "+(m.formal?"four quarters":"a short run")+". Player line: "+m.playerPoints+" PTS · "+m.assists+" AST · "+m.stops+" STOPS · "+m.turnovers+" TO."});
+ G.history.unshift({date:dateLabel(),event:label+": "+result+" "+m.score+"–"+m.opp+" in a 10-minute game. Player line: "+m.playerPoints+" PTS · "+m.assists+" AST · "+m.stops+" STOPS · "+m.turnovers+" TO."});
  if(m.arcMode&&m.arcMode!=="pickup"){let observers=(G.npcWorld?.generated||[]).filter(n=>n.id!==G.flags.scoutNPC||m.arcMode==="prep-season");if(observers.length){let observer=observers[Math.floor(Math.random()*observers.length)];npcPublicPost(observer.id,won?"praise":"criticism",label);}}
- G.match=null;gameAudioStop();soundEffect(won?'cheer':'whistle');
- let headline=won?"A WIN ON THE COURT":lost?"A TOUGH LOSS":"HONOURS EVEN",description=won?"Your decisions helped the team get it done.":lost?"The team fell short. Review the key moments and come back better.":"The game finished level.";
- modal(headline,'<div class="match-score"><div><span>YOUR TEAM</span><strong>'+m.score+'</strong></div><div><span>RESULT</span><strong>'+(won?"W":lost?"L":"D")+'</strong></div><div><span>OPPONENTS</span><strong>'+m.opp+'</strong></div></div><div class="data-card"><h3>YOUR PERFORMANCE</h3><div class="data-row"><span>Format</span><b>'+(m.formal?"4 × 8-minute quarters":"Pickup · first to 11")+'</b></div><div class="data-row"><span>Key moments played</span><b>'+(m.formal?16:m.pos-1)+'</b></div><div class="data-row"><span>Points</span><b>'+m.playerPoints+'</b></div><div class="data-row"><span>Assists</span><b>'+m.assists+'</b></div><div class="data-row"><span>Defensive stops</span><b>'+m.stops+'</b></div><div class="data-row"><span>Turnovers</span><b>'+m.turnovers+'</b></div></div><p class="empty-note">'+description+'</p><button class="small-btn primary" id="match-done">BACK TO THE STORY</button>');
+ G.match=null;gameAudioStop();soundEffect(won?"cheer":"whistle");let headline=won?"A WIN ON THE COURT":lost?"A TOUGH LOSS":"HONOURS EVEN",description=won?"Your decisions helped your team build momentum and get it done.":lost?"The team fell short. Review the key moments and come back better.":"The game finished level.";
+ modal(headline,'<div class="match-score"><div><span>YOUR TEAM</span><strong>'+m.score+'</strong></div><div><span>RESULT</span><strong>'+(won?"W":lost?"L":"D")+'</strong></div><div><span>OPPONENTS</span><strong>'+m.opp+'</strong></div></div><div class="data-card"><h3>YOUR PERFORMANCE</h3><div class="data-row"><span>Game length</span><b>10 minutes · 2 × 5-minute halves</b></div><div class="data-row"><span>Points</span><b>'+m.playerPoints+'</b></div><div class="data-row"><span>Assists</span><b>'+m.assists+'</b></div><div class="data-row"><span>Defensive stops</span><b>'+m.stops+'</b></div><div class="data-row"><span>Turnovers</span><b>'+m.turnovers+'</b></div></div>'+matchBoxScore(m)+'<p class="empty-note">'+description+'</p><button class="small-btn primary" id="match-done">BACK TO THE STORY</button>');
  $("match-done").onclick=()=>{closeModal();renderWorld();save();evaluateStoryEvents()};
 }
 function panel(name){document.querySelectorAll(".rail-item").forEach(b=>b.classList.toggle("active",b.dataset.panel===name));$("world-view").hidden=name!=="world";$("secondary-view").hidden=name==="world";if(name==="world")return;let c={story:["ARC 1 · U.S. PREP INTERNATIONAL","Your story is unfolding.","A country-adaptive journey from the national final to the end of sophomore year at Westbridge Preparatory Academy."],profile:["PLAYER PROFILE","Your player.","The attributes, background and resources that define your current chapter."],career:["BASKETBALL CAREER","The game within the game.","Your team, coach relationship, team chemistry and match record."],people:["YOUR PEOPLE","Relationships are built.","People have their own lives. How you treat them changes what they remember."],phone:["PHONE & SOCIAL","Stay connected.","Messages, invitations and your public presence."]}[name];$("secondary-kicker").textContent=c[0];$("secondary-title").textContent=c[1];$("secondary-intro").textContent=c[2];$("secondary-content").innerHTML=panelContent(name)}
