@@ -417,7 +417,7 @@ function resolve(type){
    const skill=(s.shooting*(type==="three"?.88:.68)+s.flair*(type==="three"?.12:.08)+s.confidence*(type==="midrange"?.24:0))*energyFactor*fatigueFactor;
    const chance=type==="three"?.34:.46;user.fga++;success=roll(skill,m.opponentStats.defense,chance,.0055);
    if(success){const pts=type==="three"?3:2;user.fgm++;user.pts+=pts;m.score+=pts;m.playerPoints+=pts;m.momentum=Math.min(4,m.momentum+.65);line=user.name+" rises for "+(type==="three"?"THREE":"the mid-range jumper")+" over "+opponent.name+". IT'S GOOD · "+pts+" POINTS."}
-   else{const rebound=Math.random()<.72?opponent:teammate;rebound.reb++;m.momentum=Math.max(-4,m.momentum-.2);line=user.name+" misses "+(type==="three"?"from beyond the arc":"the pull-up").+". "+rebound.name+" grabs the rebound."}
+   else{const rebound=Math.random()<.72?opponent:teammate;rebound.reb++;m.momentum=Math.max(-4,m.momentum-.2);line=user.name+" misses "+(type==="three"?"from beyond the arc":"the pull-up")+". "+rebound.name+" grabs the rebound."}
   }else if(type==="pass"||type==="screen"){
    const skill=(type==="pass"?s.passing*.78+G.career.chemistry*.22:s.passing*.42+s.flair*.38+s.fitness*.2)*energyFactor;
    success=roll(skill,m.opponentStats.defense,.72,.0045);
@@ -432,8 +432,8 @@ function resolve(type){
   success=roll(skill,opposition,type==="steal"?.39:.53,.006);
   if(success){
    m.stops++;m.momentum=Math.min(4,m.momentum+.7);
-   if(type==="steal"){user.stl++;line=user.name jumps the lane and steals the ball from "+opponent.name+". STEAL."}
-   else if(type==="protect"){user.blk++;line=user.name rotates across and blocks "+opponent.name+"'s attempt at the rim. BLOCK."}
+   if(type==="steal"){user.stl++;line=user.name+" jumps the lane and steals the ball from "+opponent.name+". STEAL."}
+   else if(type==="protect"){user.blk++;line=user.name+" rotates across and blocks "+opponent.name+"'s attempt at the rim. BLOCK."}
    else line=user.name+(type==="contest"?" contests "+opponent.name+"'s release.":" shuts down "+opponent.name+"'s drive.")+" Defensive stop.";
   }else{
    m.momentum=Math.max(-4,m.momentum-.5);opponent.fga++;
