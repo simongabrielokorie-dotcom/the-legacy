@@ -286,13 +286,15 @@ function simulatePossession(m,team){
 function simulateLiveSecond(m){
  m.elapsed++;
  if(m.elapsed%10===0){simulatePossession(m,"home");simulatePossession(m,"away");G.life.energy=clamp(G.life.energy-.035);G.stats.stamina=clamp(G.stats.stamina-.025)}
- if(m.elapsed>=600){clearInterval(m.clockTimer);m.clockTimer=null;finishMatch();return}
- if(m.elapsed===300){
-  clearInterval(m.clockTimer);m.clockTimer=null;m.paused=true;G.life.energy=clamp(G.life.energy+6);G.stats.stamina=clamp(G.stats.stamina+4);
-  modal("HALFTIME",'<div class="match-score"><div><span>YOUR TEAM</span><strong>'+m.score+'</strong></div><div><span>HALF</span><strong>1 / 2</strong></div><div><span>OPPONENTS</span><strong>'+m.opp+'</strong></div></div>'+matchBoxScore(m)+'<div class="court-dialogue"><div class="court-speaker-face">'+npcPortraitSvg("marcus")+'</div><div><small>COACH · HALFTIME TALK</small><b>'+(m.score>=m.opp?"We have the edge. Keep making the right reads.":"We are still in this. Win the next few possessions and shift the momentum.")+'</b><p>Energy '+Math.round(G.life.energy)+'% · Stamina '+Math.round(G.stats.stamina)+'%.</p></div></div><button class="small-btn primary" id="quarter-continue">START SECOND HALF</button>',"5:00 PLAYED · 5:00 REMAINING");
-  $("quarter-continue").onclick=()=>{closeModal();m.paused=false;m.nextDecisionAt=m.elapsed+25;resumeMatchClock()};return;
+ if(m.elapsed>=2400){clearInterval(m.clockTimer);m.clockTimer=null;finishMatch();return}
+ if([600,1200,1800].includes(m.elapsed)){
+  clearInterval(m.clockTimer);m.clockTimer=null;m.paused=true;m.quarter=Math.floor(m.elapsed/600)+1;m.quarterBreaks=(m.quarterBreaks||0)+1;
+  G.life.energy=clamp(G.life.energy+3);G.stats.stamina=clamp(G.stats.stamina+2);
+  const breakLabel=m.quarter===3?"HALFTIME":("END OF QUARTER "+(m.quarter-1));
+  modal(breakLabel,'<div class="match-score"><div><span>YOUR TEAM</span><strong>'+m.score+'</strong></div><div><span>PERIOD</span><strong>'+m.quarter+'/4</strong></div><div><span>OPPONENTS</span><strong>'+m.opp+'</strong></div></div>'+matchBoxScore(m)+'<div class="court-dialogue"><div class="court-speaker-face">'+npcPortraitSvg("marcus")+'</div><div><small>COACH · '+(m.quarter===3?"HALFTIME TALK":"QUARTER BREAK")+'</small><b>'+(m.score>=m.opp?"We have the edge. Keep making the right reads.":"Stay composed. There is plenty of basketball left. Win the next stretch.")+'</b><p>Energy '+Math.round(G.life.energy)+'% · Stamina '+Math.round(G.stats.stamina)+'%.</p></div></div><button class="small-btn primary" id="quarter-continue">START QUARTER '+m.quarter+'</button>',"10:00 PER QUARTER · "+(m.quarter===3?"HALFTIME":"QUARTER BREAK"));
+  $("quarter-continue").onclick=()=>{closeModal();m.pos++;m.nextDecisionAt=m.elapsed+1;resumeMatchClock()};return;
  }
- if(m.elapsed>=m.nextDecisionAt&&!m.paused){clearInterval(m.clockTimer);m.clockTimer=null;m.paused=true;m.pos++;matchTurn()}
+ if(m.elapsed>=m.nextDecisionAt&&!m.paused){clearInterval(m.clockTimer);m.clockTimer=null;m.paused=true;m.quarter=Math.min(4,Math.floor(m.elapsed/600)+1);m.pos++;matchTurn()}
  refreshMatchHud();
 }
 function resumeMatchClock(){const m=G.match;if(!m||m.clockTimer||m.elapsed>=2400)return;m.paused=false;m.clockTimer=setInterval(()=>{if(!G.match||m.paused)return;simulateLiveSecond(m)},250)}
