@@ -19,3 +19,7 @@ assert.ok(html.includes('data-panel="story"'),"story navigation missing");
 assert.ok(css.includes(".story-quest-hero"),"story quest UI styles missing");
 
 for(const token of ['function finalizeScheduledEvents','function scheduledState','function showTravelTransition','function hideTravelTransition','function setScheduledState']) assert.ok(js.includes(token),'missing beta schedule/travel system: '+token);assert.ok(html.includes('id="travel-transition"'),'travel transition overlay missing');assert.ok(css.includes('.travel-transition.visible'),'travel transition styles missing');
+
+for(const token of ["function districtMapSvg","function openSocialComposer","function publishSocialPost","G.flags.metNPC","function renderNPC"]) assert.ok(js.includes(token),"missing new world/social feature: "+token);
+assert.ok(css.includes(".district-map-art"),"illustrated district map styles missing");
+assert.ok(css.includes(".social-post-option"),"social post composer styles missing");
