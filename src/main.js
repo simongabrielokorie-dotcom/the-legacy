@@ -297,7 +297,7 @@ function simulateLiveSecond(m){
  if(m.elapsed>=m.nextDecisionAt&&!m.paused){clearInterval(m.clockTimer);m.clockTimer=null;m.paused=true;m.quarter=Math.min(4,Math.floor(m.elapsed/600)+1);m.pos++;matchTurn()}
  refreshMatchHud();
 }
-function resumeMatchClock(){const m=G.match;if(!m||m.clockTimer||m.elapsed>=2400)return;m.paused=false;m.clockTimer=setInterval(()=>{if(!G.match||m.paused)return;simulateLiveSecond(m)},250)}
+function resumeMatchClock(){const m=G.match;if(!m||m.clockTimer||m.elapsed>=2400)return;m.paused=false;m.clockTimer=setInterval(()=>{if(!G.match||m.paused)return;simulateLiveSecond(m)},125)}
 function startMatch(){
  soundEffect("whistle");let arcMode=G.flags.nextMatchMode||G.flags.arcMatchMode||"pickup";delete G.flags.nextMatchMode;
  let formal=arcMode==="national-final"||arcMode==="prep-season";
