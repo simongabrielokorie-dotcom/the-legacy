@@ -23,3 +23,6 @@ for(const token of ['function finalizeScheduledEvents','function scheduledState'
 for(const token of ["function districtMapSvg","function openSocialComposer","function publishSocialPost","G.flags.metNPC","function renderNPC"]) assert.ok(js.includes(token),"missing new world/social feature: "+token);
 assert.ok(css.includes(".district-map-art"),"illustrated district map styles missing");
 assert.ok(css.includes(".social-post-option"),"social post composer styles missing");
+
+assert.ok(!js.startsWith('(()=>{"use strict"; //'),"main.js must not begin with a line comment that swallows initialization");
+assert.ok(js.includes("const $=id=>document.getElementById(id)"),"main.js initialization must be present");
