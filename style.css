@@ -627,3 +627,12 @@ body{overflow-x:hidden}
 .menu-feature{background:linear-gradient(145deg,#1725369c,#101a27c9 62%,#101a27e8),url("https://images.unsplash.com/photo-1795233647633-cfea923ca158?auto=format&fit=crop&w=1400&q=80") center 42%/cover}
 .menu-feature:before{background:linear-gradient(135deg,#0b142080,#0b1420a6),repeating-linear-gradient(135deg,transparent 0 28px,#ffffff05 29px 30px)}
 @media(max-width:700px){.menu-photo-primary{object-position:58% center;opacity:.38}.menu-photo-secondary{display:none}.menu-screen:before{background:linear-gradient(90deg,#09111cef 0%,#0b1420c9 72%,#0b14208a 100%),linear-gradient(0deg,#09111ce8 0%,transparent 70%)}.menu-court-art{opacity:.2}}
+
+/* Main menu: real high-school gym backdrop */
+.menu-photo-primary{inset:0;width:100%;height:100%;object-fit:cover;object-position:center 52%;opacity:.62;filter:saturate(.82) contrast(1.08)}
+.menu-photo-secondary{display:none!important}
+.menu-screen:before{background:linear-gradient(90deg,#09111cf5 0%,#0b1420df 31%,#0b1420a8 59%,#0b14205c 100%),linear-gradient(0deg,#09111cd9 0%,transparent 48%,#09111c55 100%)}
+.menu-court-art{display:none}
+.menu-ball{display:none}
+.menu-feature{background:linear-gradient(145deg,#172536b8,#101a27e8 62%,#101a27f2),url("https://images.unsplash.com/photo-1768554630751-6448593749eb?auto=format&fit=crop&fm=jpg&q=88&w=1400") center 52%/cover}
+@media(max-width:700px){.menu-photo-primary{object-position:58% center;opacity:.5}.menu-screen:before{background:linear-gradient(90deg,#09111cf2 0%,#0b1420d9 62%,#0b14209c 100%),linear-gradient(0deg,#09111ce8 0%,transparent 70%)}}
