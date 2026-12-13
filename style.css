@@ -674,3 +674,9 @@ body{overflow-x:hidden}
   #creator-screen .creator-form input:not([type="radio"]),
   #creator-screen .creator-form select{padding:12px 10px;font-size:14px}
 }
+
+/* Chapter 1: contextual basketball onboarding */
+.match-tutorial{position:relative;margin:0 0 14px;padding:13px 15px 14px;border:1px solid rgba(226,151,72,.42);border-left:3px solid #e39a4e;border-radius:12px;background:linear-gradient(120deg,rgba(227,154,78,.13),rgba(17,29,43,.94));color:#f3eee4}
+.match-tutorial small{display:block;color:#f0b36f;font-size:.67rem;font-weight:800;letter-spacing:.11em}
+.match-tutorial p{margin:7px 0 0;font-size:.88rem;line-height:1.5;color:#e5e8e8}
+.match-tutorial span{display:block;margin-top:8px;color:#aab8c4;font-size:.62rem;font-weight:700;letter-spacing:.1em;text-align:right}
