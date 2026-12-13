@@ -15,25 +15,36 @@ function musicStart(){
  if(SETTINGS.music===false||document.hidden||musicTimer)return;
  let ac=audioReady();if(!ac)return;
  musicStop();musicStep=0;
- const chords=[[130.81,164.81,196,233.08],[110,130.81,164.81,196],[98,123.47,146.83,174.61],[116.54,146.83,174.61,220]];
- const melody=[392,349.23,329.63,293.66,329.63,261.63,293.66,329.63];
- const add=(freq,dur,kind,level,delay=0,filterHz=1800)=>{
+ // Bright, relaxed coming-of-age sports soundtrack: warm keys, gentle bass and a soft pulse.
+ const chords=[
+  [261.63,329.63,392,493.88],
+  [196,246.94,293.66,392],
+  [220,261.63,329.63,440],
+  [174.61,220,261.63,349.23]
+ ];
+ const melody=[523.25,493.88,440,392,440,493.88,587.33,523.25,392,440,493.88,440,392,329.63,392,440];
+ const add=(freq,dur,kind,level,delay=0,filterHz=2200)=>{
   const t=ac.currentTime+delay,o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();
   o.type=kind;o.frequency.setValueAtTime(freq,t);f.type="lowpass";f.frequency.value=filterHz;
-  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(level*Math.max(.04,SETTINGS.volume??.35),t+.45);
-  g.gain.setValueAtTime(level*Math.max(.04,SETTINGS.volume??.35),t+dur*.72);g.gain.linearRampToValueAtTime(.0001,t+dur);
-  o.connect(f);f.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.06);musicNodes.push(o,f,g);
+  const v=level*Math.max(.04,SETTINGS.volume??.35);
+  g.gain.setValueAtTime(.0001,t);
+  g.gain.linearRampToValueAtTime(v,t+.12);
+  g.gain.setValueAtTime(v*.82,t+dur*.68);
+  g.gain.linearRampToValueAtTime(.0001,t+dur);
+  o.connect(f);f.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.04);
+  musicNodes.push(o,f,g);
  };
- const bar=()=>{
+ const beat=()=>{
   if(SETTINGS.music===false||document.hidden){musicStop();return}
   const index=Math.floor(musicStep/4)%4, chord=chords[index];
-  chord.forEach((f,i)=>add(f,3.35,"sine",i===0?.025:.014,i*.035,950));
-  add(chord[0]/2,3.4,"sine",.025,0,500);
-  add(melody[musicStep%melody.length],1.45,"triangle",.014,.72,1250);
-  add(melody[(musicStep+2)%melody.length]*2,.65,"sine",.006,1.42,2200);
+  chord.forEach((f,i)=>add(f,1.8,"triangle",i===0?.018:.012,i*.018,1700));
+  add(chord[0]/2,1.65,"sine",.025,0,420);
+  add(melody[musicStep%melody.length],.72,"sine",.014,.28,2600);
+  add(melody[(musicStep+3)%melody.length],.52,"triangle",.008,1.05,2100);
+  if(musicStep%2===0)add(65.41,.16,"sine",.009,.02,180);
   musicStep++;
  };
- bar();musicTimer=setInterval(bar,2400);
+ beat();musicTimer=setInterval(beat,1500);
 }
 function syncMusicButton(){let b=$("menu-music-toggle");if(b){let on=SETTINGS.music!==false;b.setAttribute("aria-pressed",String(on));b.querySelector("span").textContent=on?"MUSIC ON":"MUSIC OFF"}}
 
