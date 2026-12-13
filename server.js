@@ -8,6 +8,7 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+app.use("/vendor/three", express.static(path.join(__dirname, "node_modules/three"), { dotfiles: "ignore" }));
 app.use(express.static(__dirname, { dotfiles: "ignore" }));
 
 app.use((req, res) => {

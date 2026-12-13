@@ -1,28 +1,33 @@
-import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-const html=readFileSync("index.html","utf8");
-const js=readFileSync("src/main.js","utf8");
-const css=readFileSync("style.css","utf8");
-assert.doesNotThrow(()=>new Function(js),"main.js must parse");
-for(const id of ["menu-screen","creator-screen","game-screen","menu-new","menu-continue","menu-saves","creator-form","world-view","secondary-view","modal-root","toast","hud-clock","choice-list","npc-dialogue","save-btn","map-btn","calendar-btn","phone-btn","scene-art","menu-help","menu-settings","settings-btn"]) {
-  assert.ok(html.includes('id="'+id+'"') || html.includes("id='"+id+"'"),"missing required UI element: "+id);
+import { readFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+
+const jsFiles = [
+  "server.js",
+  "src/main.js",
+  "src/engine/three-engine.js",
+  "src/engine/camera-director.js",
+  "src/engine/characters-3d.js",
+  "src/engine/environments-3d.js",
+  "src/engine/basketball-3d.js",
+  "src/story/narrative-data.js",
+  "src/sim/game-state.js",
+  "src/ui/cinematic-ui.js"
+];
+
+for (const file of jsFiles) {
+  assert.ok(existsSync(file), `Expected file ${file} to exist`);
+  execFileSync(process.execPath, ["--check", file], { stdio: "pipe" });
 }
-for(const token of ["function checkOpportunities","function makeSocialPost","function recruitmentScore","function isAcademicallyEligible","function matchTurn","function finishMatch","HONOURS EVEN","function formatMatchTime","target:11","cap:15","m.elapsed+=2","RUN TO 11 · WIN BY 2","live-player","play-attack","m.score>=m.target","RUN TO 11 · WIN BY 2","function formatMatchTime","live-court","The clock pauses at each decision","G.career.draws","DEFEND THIS POSSESSION","function evaluateStoryEvents","adult_transition","retirement_transition","const NPC_ROUTINES","function npcAvailable","const NPC_DAILY_LIVES","function npcRoutineAt","function updateNpcWorld","function processNpcDay","function npcStatus","G.npcWorld.invites[key]","function travel(id)","missedInvites","THEIR SOCIAL CIRCLE","function refreshDailySchedule","function processScheduledEvents","if(!G.schedule.some(x=>x.date===dateLabel()&&x.id))","practiceToday","openGymToday","kind:\"open-gym\"","function sceneIllustration","function npcPortraitSvg","function openSettings","function openHelp","SETTINGS_KEY","function saveMenu","function exportBackup","function importBackup"]) assert.ok(js.includes(token),"missing game system: "+token);
-assert.ok(css.includes("@media(max-width:600px)"),"mobile layout rules missing");
-console.log("The Legacy smoke checks passed.");
 
-for(const token of ["const CONVERSATION_DATA","function relationshipKind","function rememberConversation","function resolveConversation","function handleInvitation","data-conversation-choice","data-invite-accept","PENDING INVITATIONS","usedTopics","lastConversation","RIVAL"]) assert.ok(js.includes(token),"missing Phase 3 social system: "+token);
-assert.ok(css.includes(".conversation-options"),"conversation UI styles missing");
+const html = readFileSync("index.html", "utf8");
+const css = readFileSync("style.css", "utf8");
 
-for(const token of ["const MAIN_STORY_SCENES","function storyProgress","function storyPanelContent","function playMainStoryScene","function evaluateMainStory","SOUTHSIDE CHRONICLES","opening:{","opportunity:{","conflict:{","evaluation:{","aftermath:{","trainingSessions","practiceSessions"]) assert.ok(js.includes(token),"missing Phase 4 storyline system: "+token);
-assert.ok(html.includes('data-panel="story"'),"story navigation missing");
-assert.ok(css.includes(".story-quest-hero"),"story quest UI styles missing");
+assert.ok(html.includes('id="three-stage"'), "index.html must mount full-viewport #three-stage");
+assert.ok(html.includes('"three": "/vendor/three/build/three.module.js"'), "Importmap for Three.js present");
+assert.ok(!html.includes("images.unsplash.com"), "No external Unsplash URLs");
+assert.ok(!css.includes("backdrop-filter"), "Zero backdrop-filter over WebGL stage");
+assert.ok(!css.includes("@keyframes pulse"), "Zero pulsating status dots");
+assert.ok(existsSync("NARRATIVE_BIBLE.md"), "Narrative bible exists");
 
-for(const token of ['function finalizeScheduledEvents','function scheduledState','function showTravelTransition','function hideTravelTransition','function setScheduledState']) assert.ok(js.includes(token),'missing beta schedule/travel system: '+token);assert.ok(html.includes('id="travel-transition"'),'travel transition overlay missing');assert.ok(css.includes('.travel-transition.visible'),'travel transition styles missing');
-
-for(const token of ["function districtMapSvg","function openSocialComposer","function publishSocialPost","G.flags.metNPC","function renderNPC"]) assert.ok(js.includes(token),"missing new world/social feature: "+token);
-assert.ok(css.includes(".district-map-art"),"illustrated district map styles missing");
-assert.ok(css.includes(".social-post-option"),"social post composer styles missing");
-
-assert.ok(!js.startsWith('(()=>{"use strict"; //'),"main.js must not begin with a line comment that swallows initialization");
-assert.ok(js.includes("const $=id=>document.getElementById(id)"),"main.js initialization must be present");
+console.log("Smoke checks passed across all 3D engine, story, sim, UI, and style assets.");

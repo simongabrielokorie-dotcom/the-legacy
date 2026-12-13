@@ -1,708 +1,654 @@
-(()=>{"use strict"; /* illustrated world + story-led discovery + social composer build */ const $=id=>document.getElementById(id),copy=o=>JSON.parse(JSON.stringify(o)),SLOT="legacy-save-slots-v2",ACTIVE="legacy-active-slot-v2",OLD="the-legacy-save-v1",MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"],DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const SETTINGS_KEY="legacy-settings-v1";let SETTINGS={difficulty:"standard",reducedMotion:false};try{SETTINGS={...SETTINGS,...JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}")}}catch(e){}if(SETTINGS.reducedMotion)document.body.classList.add("reduce-motion");
-let legacyAudio=null;function audioReady(){if(SETTINGS.sound===false)return null;try{let AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;if(!legacyAudio)legacyAudio=new AC();if(legacyAudio.state==="suspended")legacyAudio.resume();return legacyAudio}catch(e){return null}}function soundEffect(kind="tap"){let ac=audioReady();if(!ac)return;let now=ac.currentTime,vol=Math.max(0,Math.min(1,SETTINGS.volume??.35));if(!vol)return;let tone=(freq,duration,wave="sine",gain=.12,slide=0,delay=0)=>{let o=ac.createOscillator(),g=ac.createGain();o.type=wave;o.frequency.setValueAtTime(freq,now+delay);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(35,freq+slide),now+delay+duration);g.gain.setValueAtTime(.0001,now+delay);g.gain.exponentialRampToValueAtTime(Math.max(.0002,gain*vol),now+delay+.012);g.gain.exponentialRampToValueAtTime(.0001,now+delay+duration);o.connect(g);g.connect(ac.destination);o.start(now+delay);o.stop(now+delay+duration+.03)};if(kind==="tap")tone(520,.055,"sine",.035,-100);else if(kind==="travel"){tone(260,.16,"triangle",.07,240);tone(520,.12,"sine",.035,120,.05)}else if(kind==="whistle"){tone(1850,.22,"sine",.055,-180);tone(2200,.18,"sine",.035,-220,.06)}else if(kind==="bounce")tone(115,.11,"sine",.16,-45);else if(kind==="swish"){tone(740,.12,"triangle",.08,520);tone(1180,.18,"sine",.035,280,.04)}else if(kind==="cheer"){tone(420,.24,"sawtooth",.025,260);tone(630,.3,"triangle",.035,380,.04);tone(890,.22,"sine",.025,170,.08)}else if(kind==="squeak"){tone(1250,.075,"triangle",.045,-420);tone(980,.055,"sine",.025,-260,.035)}else if(kind==="crowd"){tone(230,.24,"triangle",.025,90);tone(310,.2,"sine",.018,110,.06)}else if(kind==="message"){tone(880,.07,"sine",.05,140);tone(1175,.1,"sine",.045,90,.07)}}let gameAudioTimer=null,gameCrowdNodes=[];
-function gameAudioStart(){
- gameAudioStop();let ac=audioReady();if(!ac||SETTINGS.sound===false)return;
- try{const vol=Math.max(0,Math.min(1,SETTINGS.volume??.35)),buffer=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.22;
- const noise=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();noise.buffer=buffer;noise.loop=true;filter.type="lowpass";filter.frequency.value=520;gain.gain.value=.045*vol;noise.connect(filter);filter.connect(gain);gain.connect(ac.destination);noise.start();gameCrowdNodes.push(noise,gain);
- gameAudioTimer=setInterval(()=>{if(!G.match){gameAudioStop();return}let r=Math.random();if(r<.52)soundEffect("bounce");else if(r<.78)soundEffect("squeak");else soundEffect("crowd")},2600+Math.random()*2200);
- }catch(e){}
-}
-function gameAudioStop(){if(gameAudioTimer){clearInterval(gameAudioTimer);gameAudioTimer=null}gameCrowdNodes.forEach(n=>{try{if(n.stop)n.stop();if(n.disconnect)n.disconnect()}catch(e){}});gameCrowdNodes=[]}
-let musicTimer=null,musicNodes=[],musicStep=0;
-function musicStop(){if(musicTimer){clearInterval(musicTimer);musicTimer=null}musicNodes.forEach(n=>{try{if(n.stop)n.stop();if(n.disconnect)n.disconnect()}catch(e){}});musicNodes=[]}
-function musicStart(){
- if(SETTINGS.music===false||document.hidden||musicTimer)return;
- let ac=audioReady();if(!ac)return;
- musicStop();musicStep=0;
- // Bright, relaxed coming-of-age sports soundtrack: warm keys, gentle bass and a soft pulse.
- const chords=[
-  [261.63,329.63,392,493.88],
-  [196,246.94,293.66,392],
-  [220,261.63,329.63,440],
-  [174.61,220,261.63,349.23]
- ];
- const melody=[523.25,493.88,440,392,440,493.88,587.33,523.25,392,440,493.88,440,392,329.63,392,440];
- const add=(freq,dur,kind,level,delay=0,filterHz=2200)=>{
-  const t=ac.currentTime+delay,o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();
-  o.type=kind;o.frequency.setValueAtTime(freq,t);f.type="lowpass";f.frequency.value=filterHz;
-  const v=level*Math.max(.04,SETTINGS.volume??.35);
-  g.gain.setValueAtTime(.0001,t);
-  g.gain.linearRampToValueAtTime(v,t+.12);
-  g.gain.setValueAtTime(v*.82,t+dur*.68);
-  g.gain.linearRampToValueAtTime(.0001,t+dur);
-  o.connect(f);f.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.04);
-  musicNodes.push(o,f,g);
- };
- const beat=()=>{
-  if(SETTINGS.music===false||document.hidden){musicStop();return}
-  const index=Math.floor(musicStep/4)%4, chord=chords[index];
-  chord.forEach((f,i)=>add(f,1.8,"triangle",i===0?.018:.012,i*.018,1700));
-  add(chord[0]/2,1.65,"sine",.025,0,420);
-  add(melody[musicStep%melody.length],.72,"sine",.014,.28,2600);
-  add(melody[(musicStep+3)%melody.length],.52,"triangle",.008,1.05,2100);
-  if(musicStep%2===0)add(65.41,.16,"sine",.009,.02,180);
-  musicStep++;
- };
- beat();musicTimer=setInterval(beat,1500);
-}
-function syncMusicButton(){let b=$("menu-music-toggle");if(b){let on=SETTINGS.music!==false;b.setAttribute("aria-pressed",String(on));b.querySelector("span").textContent=on?"MUSIC ON":"MUSIC OFF"}}
+import { ThreeSceneEngine } from "./engine/three-engine.js";
+import { CameraDirector } from "./engine/camera-director.js";
+import { createCharacterRig, setCharacterState, updateCharacterAnimation } from "./engine/characters-3d.js";
+import { buildEnvironment } from "./engine/environments-3d.js";
+import { Basketball3DChoreographer } from "./engine/basketball-3d.js";
+import {
+  ARCHETYPES,
+  GameStateManager,
+  computeAcademicsAvg,
+  computeOverall,
+  formatDate,
+  formatTime,
+  getTimeMood
+} from "./sim/game-state.js";
+import { CinematicUI } from "./ui/cinematic-ui.js";
 
-const ARCH={shooter:{shooting:12,finishing:-5,passing:2,defense:-4,flair:4,desc:"A dangerous perimeter threat. You move without the ball and punish space, but need to develop finishing and defense."},slasher:{shooting:-5,finishing:12,passing:1,defense:1,flair:5,desc:"You put pressure on the rim, attack gaps and finish through contact. Your outside shot needs work."},playmaker:{shooting:1,finishing:0,passing:12,defense:0,flair:7,desc:"You control tempo, see passing windows and make teammates better."},"all-around":{shooting:3,finishing:3,passing:3,defense:3,flair:3,desc:"A balanced foundation. No major advantage or weakness. Your choices define your identity."},defender:{shooting:-5,finishing:0,passing:1,defense:12,flair:2,desc:"You make life difficult for opponents with positioning, effort and physical defense."}};
-const PLACES={home:{name:"Your Apartment",short:"HOME",category:"HOME",heading:"A new day.",text:"Morning light slips through the blinds. Your phone is charging beside the bed. The day is open, but time will not wait. What matters today?",art:"home",npc:"mom",actions:[["Make breakfast and eat","ENERGY + · RECOVERY",{energy:14,stamina:1,time:25}],["Get a focused home workout","FITNESS + · ENERGY −",{fitness:2,stamina:-3,energy:-9,discipline:1,time:45}],["Study and finish an assignment","ACADEMICS +",{academics:4,discipline:2,energy:-5,time:50}],["Check your phone","MESSAGES & INVITATIONS",{time:5,phone:true}],["Sleep / end the day","REST · NEXT DAY",{sleep:true,time:0}]]},school:{name:"Southside High",short:"SCHOOL",category:"EDUCATION",heading:"More than an athlete.",text:"The corridors fill with voices and footsteps. Lessons, teachers and classmates all have their own expectations. Your future is bigger than basketball.",art:"school",npc:"amara",actions:[["Attend classes","ACADEMICS + · 6 HOURS",{academics:5,discipline:3,energy:-12,time:360,school:true}],["Study Mathematics","MATH GRADE +",{academics:3,energy:-4,time:45,grade:"math",gradeDelta:4}],["Study English","ENGLISH GRADE +",{academics:3,energy:-4,time:45,grade:"english",gradeDelta:4}],["Study Science","SCIENCE GRADE +",{academics:3,energy:-5,time:50,grade:"science",gradeDelta:4}],["Talk with classmates","RELATIONSHIPS +",{confidence:2,time:25,person:"closefriend",bond:2}],["Meet a teacher about your grades","ACADEMICS +",{academics:2,discipline:1,time:25}]]},gym:{name:"The Cage Gym",short:"THE CAGE",category:"BASKETBALL",heading:"Earn your minutes.",text:"The gym smells of polished wood and hard work. Players are getting shots up. Coach Reed watches how people work when nobody is cheering.",art:"gym",npc:"marcus",actions:[["Shooting workout","SHOOTING + · FATIGUE",{shooting:3,energy:-13,stamina:-3,time:60,training:"shooting"}],["Finishing and footwork","FINISHING + · FATIGUE",{finishing:3,energy:-14,stamina:-4,time:60,training:"finishing"}],["Ball handling and creation","SKILL / PASSING +",{flair:2,passing:2,energy:-12,stamina:-3,time:55,training:"playmaking"}],["Defense and positioning","DEFENSE +",{defense:3,energy:-12,stamina:-3,time:55,training:"defense"}],["Strength and conditioning","FITNESS / STAMINA +",{fitness:2,stamina:2,energy:-18,time:70,training:"conditioning"}],["Speak with Coach Reed","COACH TRUST",{time:15,person:"marcus",bond:2,confidence:1}],["Attend team practice","TEAM CHEMISTRY + · 90 MIN",{practice:true,coachTrust:3,chemistry:3,energy:-14,stamina:-3,time:90}]]},court:{name:"The Courts",short:"COURTS",category:"BASKETBALL",heading:"Everybody's watching.",text:"A group has the main court. Someone needs one more player. Nobody here cares about your potential — you have to show how you read the game.",art:"court",npc:"malik",actions:[["Join a pickup game","PLAY A CHOICE-BASED MATCH",{startMatch:true}],["Work on your handle","FLAIR +",{flair:2,energy:-8,stamina:-2,time:40}],["Watch and study the best players","BASKETBALL IQ",{passing:1,defense:1,discipline:1,time:30}],["Talk to the local players","BUILD YOUR NAME",{person:"malik",bond:2,confidence:1,time:20}]]},park:{name:"Riverside Park",short:"RIVERSIDE",category:"SOCIAL",heading:"A little breathing room.",text:"The river catches the afternoon light. Your teammate Jayden is sitting by the path, looking like something is on his mind.",art:"park",npc:"jayden",actions:[["Check in with Jayden","TEAMMATE BOND",{person:"jayden",bond:3,time:25}],["Take a recovery walk","ENERGY +",{energy:9,stamina:2,fitness:1,time:25}],["Call your best friend","FRIENDSHIP",{person:"bestfriend",bond:2,time:15}],["Relax and clear your head","CONFIDENCE +",{confidence:1,energy:4,time:30}]]},downtown:{name:"Downtown",short:"DOWNTOWN",category:"CITY LIFE",heading:"The city is yours.",text:"Music spills from cafés and shops glow beneath the evening lights. The city has a rhythm of its own.",art:"downtown",npc:"nina",actions:[["Explore the shops and streets","CONFIDENCE +",{confidence:2,energy:-3,time:35}],["Attend an open-mic event","SOCIAL OPPORTUNITY",{person:"nina",bond:2,fame:1,time:90,energy:-8}],["Go to a house party","SOCIAL NIGHT · MEET PEOPLE",{energy:-12,cash:-10,fame:1,time:150,party:true}],["Grab something to eat","ENERGY + · CASH −",{energy:12,cash:-8,time:25}],["Head back home","TRAVEL",{time:20,destination:"home"}]]},community:{name:"Community Centre",short:"COMMUNITY",category:"COMMUNITY",heading:"A place to belong.",text:"The centre is busy with younger kids, volunteers and local programmes. Elias Mensah, a youth mentor, is organising the evening.",art:"community",npc:"elias",actions:[["Volunteer with the younger kids","REPUTATION +",{relationships:2,rep:3,legacy:1,energy:-5,time:60}],["Ask about a youth programme","NEW OPPORTUNITY",{academics:1,confidence:2,time:25}],["Use the quiet room to study","ACADEMICS +",{academics:4,discipline:1,energy:-5,time:50}],["Join Saturday open gym","BASKETBALL + · COMMUNITY",{openGym:true,flair:1,passing:1,confidence:1,energy:-8,stamina:-2,time:75}]]},market:{name:"Market Square",short:"MARKET",category:"MONEY",heading:"Small opportunities.",text:"Stalls line the square. Shop owners are packing up and people are heading home. Sofia, who runs a small shop, spots you.",art:"market",npc:"sofia",actions:[["Ask Sofia about a paid shift","WORK OPPORTUNITY",{person:"sofia",bond:1,time:15}],["Work a short shop shift","CASH + · ENERGY −",{cash:22,energy:-12,stamina:-2,time:120,work:true}],["Help a vendor carry supplies","REPUTATION +",{rep:1,relationships:1,energy:-3,time:20}]]},waterfront:{name:"Old Waterfront",short:"WATERFRONT",category:"HIDDEN SPOT",heading:"A different perspective.",text:"Away from the traffic, the waterfront is quiet. The lights reflect on the water. Leo Bennett is setting up his camera nearby.",art:"waterfront",npc:"leo",actions:[["Let Leo take a portrait","CONFIDENCE +",{confidence:2,fame:1,time:25,person:"leo",bond:1}],["Take a reflective walk","DISCIPLINE +",{discipline:1,energy:5,time:30}],["Talk about stories and photography","RELATIONSHIP +",{person:"leo",bond:2,time:25}]]}};
-const PEOPLE={mom:{name:"Mum",role:"FAMILY",line:"Don't forget to eat properly. Basketball isn't the only thing that needs looking after.",warm:"I can see you're trying. Just remember to look after yourself too."},bestfriend:{name:"Darius Cole",role:"BEST FRIEND · TEAMMATE",line:"Bro, you coming to the courts later? I heard Malik's crew are running games.",warm:"That's my guy. We started this together — don't get too famous to forget me."},closefriend:{name:"Amara Okafor",role:"CLOSE FRIEND · CLASSMATE",line:"You know you can talk about things that aren't basketball, right?",warm:"I like that we can actually talk. Don't disappear every time life gets busy."},marcus:{name:"Marcus Reed",role:"HEAD COACH",line:"Talent gets attention. Discipline earns minutes.",warm:"I've noticed the consistency. Keep stacking good days."},amara:{name:"Amara Okafor",role:"CLASSMATE",line:"You're always rushing off to basketball. Ever hang out?",warm:"It's good seeing you outside class."},malik:{name:"Malik Johnson",role:"LOCAL PLAYER",line:"You play for a team? Show me how you read the game.",warm:"You've earned some respect out here."},jayden:{name:"Jayden Brooks",role:"TEAMMATE",line:"Everyone chases minutes. Does anyone check on each other?",warm:"You're a real one for checking in."},nina:{name:"Nina Costa",role:"MUSIC STUDENT",line:"You look like you need a break. There's a small open-mic night nearby.",warm:"I saved you a spot. Come through when you're free."},elias:{name:"Elias Mensah",role:"YOUTH MENTOR",line:"Everyone needs a place where they can feel welcome.",warm:"Good to see you again. The younger kids still talk about you."},sofia:{name:"Sofia Romano",role:"SHOP OWNER",line:"I'm short a pair of hands. You ever thought about earning a little cash after school?",warm:"You were reliable last time."},leo:{name:"Leo Bennett",role:"PHOTOGRAPHER",line:"I take portraits of people with stories. What's yours?",warm:"That last portrait came out great."}};
-const BASE={version:2,player:null,stats:{shooting:55,finishing:55,passing:55,defense:55,flair:55,stamina:70,academics:55,fitness:65,confidence:50,discipline:55},life:{energy:82,cash:45,fame:0,reputation:10,legacy:0,level:1,age:16},calendar:{year:2026,month:8,day:1,minutes:480},place:"home",relationships:{bestfriend:5,closefriend:4,mom:8},memories:{},visited:{home:true},flags:{},school:{attendance:0,grades:{math:55,english:60,science:52}},career:{team:"Unaffiliated",coachTrust:0,chemistry:50,role:"Prospect",path:"Undecided",games:0,wins:0,draws:0,losses:0,points:0,assists:0,stops:0,turnovers:0,pickupGames:0,pickupWins:0,pickupLosses:0,pickupPoints:0,offers:[],recruitmentLevel:0},social:{posts:0,lastPostDay:0,followers:0},injury:{active:false,days:0,type:""},chapter:0,schedule:[],messages:[],history:[],match:null};
-const BASE_PEOPLE=copy(PEOPLE),BASE_PLACES=copy(PLACES);
-function resetWorldRegistries(){for(const k of Object.keys(PEOPLE))if(!(k in BASE_PEOPLE))delete PEOPLE[k];for(const [k,v] of Object.entries(BASE_PEOPLE))PEOPLE[k]=copy(v);for(const k of Object.keys(PLACES))if(!(k in BASE_PLACES))delete PLACES[k];for(const [k,v] of Object.entries(BASE_PLACES))PLACES[k]=copy(v)}
-function migrateSave(raw){const base=copy(BASE),d=copy(raw||{});const m={...base,...d};m.version=Math.max(2,Number(m.version)||2);m.player=m.player?copy(m.player):null;if(m.player){m.player.position=m.player.position||"SF";m.player.height=Number(m.player.height)||196;m.player.weight=Number(m.player.weight)||80;m.player.wingspan=Number(m.player.wingspan)||196;m.player.archetype=m.player.archetype||"all-around";m.player.birthday={day:1,month:0,year:2010,...(m.player.birthday||{})}}m.stats={...base.stats,...(d.stats||{})};m.life={...base.life,...(d.life||{})};m.calendar={...base.calendar,...(d.calendar||{})};m.relationships={...base.relationships,...(d.relationships||{})};m.memories=copy(d.memories||{});m.visited={home:true,...(d.visited||{})};m.flags=copy(d.flags||{});m.flags.metNPC=m.flags.metNPC||{};m.flags.arcChoices=m.flags.arcChoices||{};m.flags.firedEvents=m.flags.firedEvents||{};m.flags.eventStates=m.flags.eventStates||{};m.flags.placeNPCs=m.flags.placeNPCs||{};m.school={...base.school,...(d.school||{}),grades:{...base.school.grades,...(d.school?.grades||{})}};m.career={...base.career,...(d.career||{}),offers:Array.isArray(d.career?.offers)?copy(d.career.offers):[],recruitmentLevel:d.career?.recruitmentLevel||0,pickupGames:Number(d.career?.pickupGames)||0,pickupWins:Number(d.career?.pickupWins)||0,pickupLosses:Number(d.career?.pickupLosses)||0,pickupPoints:Number(d.career?.pickupPoints)||0,draws:Number(d.career?.draws)||0};m.social={...base.social,posts:0,lastPostDay:0,followers:0,...(d.social||{})};if(Array.isArray(m.social.feed))m.social.feed=copy(m.social.feed);if(Array.isArray(m.social.publicFeed))m.social.publicFeed=copy(m.social.publicFeed);if(Array.isArray(m.social.following))m.social.following=copy(m.social.following);m.injury={...base.injury,...(d.injury||{})};m.chapter=m.chapter||0;m.schedule=Array.isArray(d.schedule)?copy(d.schedule):[];m.messages=Array.isArray(d.messages)?copy(d.messages):[];m.history=Array.isArray(d.history)?copy(d.history):[];const prevStory=d.story||{};m.story={version:3,stage:Number(prevStory.stage)||0,route:prevStory.route||"undecided",practiceSessions:Number(prevStory.practiceSessions)||0,trainingSessions:Number(prevStory.trainingSessions)||0,completed:Array.isArray(prevStory.completed)?copy(prevStory.completed):[],seen:Array.isArray(prevStory.seen)?copy(prevStory.seen):[],decisions:copy(prevStory.decisions||{}),...prevStory,version:3};m.npcWorld={people:{},connections:{},invites:{},generated:[],...(d.npcWorld||{})};m.npcWorld.people=copy(m.npcWorld.people||{});m.npcWorld.connections=copy(m.npcWorld.connections||{});m.npcWorld.invites=copy(m.npcWorld.invites||{});m.npcWorld.generated=Array.isArray(m.npcWorld.generated)?copy(m.npcWorld.generated):[];m.worldId=d.worldId||(m.flags.usPrepWorld?"westbridge":"home_country");m.match=null;return m}
-let slots={},activeId=null,G=null,timer;
-function toast(s){$("toast").textContent=s;$("toast").classList.add("show");clearTimeout(timer);timer=setTimeout(()=>$("toast").classList.remove("show"),2200)}
-function dateObj(){return new Date(G.calendar.year,G.calendar.month,G.calendar.day)}function clock(){return String(Math.floor(G.calendar.minutes/60)).padStart(2,"0")+":"+String(G.calendar.minutes%60).padStart(2,"0")}function dateLabel(){let d=dateObj();return DAYS[d.getDay()].toUpperCase()+" · "+d.getDate()+" "+MONTHS[d.getMonth()].slice(0,3).toUpperCase()+" "+d.getFullYear()}function currencySymbol(){if(G?.flags?.usPrepWorld)return "$";let c=(G?.player?.country||"").toLowerCase();if(/nigeria/.test(c))return "₦";if(/ghana/.test(c))return "GH₵";if(/senegal/.test(c))return "CFA ";if(/japan/.test(c))return "¥";if(/brazil/.test(c))return "R$";if(isUSHomeCountry())return "$";return "€"}
-function age(){let b=G.player.birthday,d=dateObj(),n=d.getFullYear()-b.year;if(d.getMonth()<b.month||(d.getMonth()===b.month&&d.getDate()<b.day))n--;return Math.max(0,n)}function clamp(n,max=100){return Math.max(0,Math.min(max,n))}
-function loadSlots(){try{slots=JSON.parse(localStorage.getItem(SLOT)||"{}");if(!slots||typeof slots!=="object"||Array.isArray(slots))slots={}}catch(e){slots={}}if(!Object.keys(slots).length){try{let old=JSON.parse(localStorage.getItem(OLD)||"null");if(old?.state?.player){let d=copy(BASE);d.player=old.state.player;d.stats={...d.stats,...old.stats};d.life.cash=old.state.cash||45;d.life.energy=old.state.energy||80;d.calendar=old.state.calendar||d.calendar;d.place=old.state.place||"home";d.relationships={...d.relationships,...old.state.relationships};d=migrateSave(d);slots["legacy-import"]={name:d.player.name,updated:Date.now(),data:d}}}catch(e){}}try{activeId=localStorage.getItem(ACTIVE)}catch(e){activeId=null}if(activeId&&!slots[activeId]){activeId=null;try{localStorage.removeItem(ACTIVE)}catch(e){}}}
-function persist(){try{localStorage.setItem(SLOT,JSON.stringify(slots));if(activeId)localStorage.setItem(ACTIVE,activeId);else localStorage.removeItem(ACTIVE)}catch(e){toast("Storage full. Delete an old save.")}}
-function save(show=false){if(!G||!activeId)return;G.life.age=age();const snap=copy(G);snap.match=null;slots[activeId]={name:G.player.name,updated:Date.now(),data:snap};persist();const ind=$("save-indicator");if(ind)ind.textContent="SAVED · "+clock();if(show)toast("Story saved.")}
-function delta(d){for(let [k,v] of Object.entries(d)){if(k in G.stats)G.stats[k]=clamp(G.stats[k]+v);else if(k==="energy")G.life.energy=clamp(G.life.energy+v);else if(k==="cash")G.life.cash=Math.max(0,G.life.cash+v);else if(k==="fame")G.life.fame=Math.max(0,G.life.fame+v);else if(k==="rep")G.life.reputation=Math.max(0,G.life.reputation+v);else if(k==="legacy")G.life.legacy=Math.max(0,G.life.legacy+v);else if(k==="coachTrust")G.career.coachTrust=clamp(G.career.coachTrust+v);else if(k==="chemistry")G.career.chemistry=clamp(G.career.chemistry+v);else if(k==="relationships"){for(const id of ["mom","bestfriend"])G.relationships[id]=clamp((G.relationships[id]||0)+v)}}G.life.level=1+Math.floor((G.life.fame+G.life.reputation+G.life.legacy)/35)}
-function addTime(n){let remaining=Math.max(0,Number(n)||0);updateNpcWorld();while(remaining>0){let start=G.calendar.minutes,step=Math.min(remaining,1440-start);processScheduledEvents(start,start+step);G.calendar.minutes=start+step;remaining-=step;if(G.calendar.minutes>=1440){G.calendar.minutes=0;nextDay()}updateNpcWorld()}finalizeScheduledEvents();renderHud();save()}
-function scheduleKey(e){return e.date+'|'+e.id}
-function scheduledState(e){G.flags.eventStates=G.flags.eventStates||{};return G.flags.eventStates[scheduleKey(e)]||'upcoming'}
-function setScheduledState(e,s){G.flags.eventStates=G.flags.eventStates||{};G.flags.eventStates[scheduleKey(e)]=s}
-function isSchoolBreak(){return (G.calendar.month===11&&G.calendar.day>=20)||(G.calendar.month===0&&G.calendar.day<=5)||(G.calendar.month===2&&G.calendar.day>=20&&G.calendar.day<=26)}
-function markScheduledEvent(kind,status="attended"){if(!G?.schedule)return;const today=dateLabel();for(const e of G.schedule){if(e.date===today&&e.kind===kind&&scheduledState(e)==="upcoming"){setScheduledState(e,status)}}}
-function finalizeScheduledEvents(){if(!G||!G.schedule)return;for(const e of G.schedule){if(e.date!==dateLabel()||scheduledState(e)!=='upcoming')continue;let p=e.time.split(':').map(Number),start=p[0]*60+p[1],grace=e.kind==='school'?90:(e.kind==='practice'?150:(e.kind==='open-gym'?180:0));if(grace&&G.calendar.minutes>=start+grace){setScheduledState(e,'missed');G.messages.unshift({from:'SCHEDULE',text:'You missed '+e.name+'. It is recorded as MISSED, not completed.',date:dateLabel()});G.history.unshift({date:dateLabel(),event:'You missed '+e.name+'.'})}}}
-function processScheduledEvents(fromMinute,toMinute){if(!G?.schedule)return;let today=dateLabel();G.flags.firedEvents=G.flags.firedEvents||{};for(const event of G.schedule){if(event.date!==today)continue;let a=event.time.split(':').map(Number),at=a[0]*60+a[1],key=today+'|'+event.id;if(at<fromMinute||at>=toMinute||G.flags.firedEvents[key])continue;G.flags.firedEvents[key]=true;if(scheduledState(event)==='attended'||scheduledState(event)==='late')continue;let message=event.kind==='school'?'Classes have started at '+PLACES.school.name+'. Head to class.':event.kind==='practice'?'Team practice is starting at '+PLACES.gym.name+'. Head over and select Team practice.':event.kind==='open-gym'?'Open gym is underway at '+PLACES.community.name+'.':event.name+' is happening tonight at '+event.location+'.';G.messages.unshift({from:'SCHEDULE',text:message,date:today});G.messages=G.messages.slice(0,30)}}
+const SHOT_CYCLE = ["establishing", "wide", "two_shot", "ots_a", "ots_b", "closeup", "low_hero"];
 
-function nextDay(){let previousDay=dateObj().getDay(),schoolBreak=isSchoolBreak();if(G.flags.usPrepWorld&&!schoolBreak&&previousDay>=1&&previousDay<=5&&age()>=5&&age()<=19&&!G.flags.schoolToday){G.stats.academics=clamp(G.stats.academics-1);G.stats.discipline=clamp(G.stats.discipline-1);G.flags.missedSchool=(G.flags.missedSchool||0)+1;if(G.flags.missedSchool===3||G.flags.missedSchool===6)G.messages.unshift({from:"SCHOOL OFFICE",text:"Your attendance is becoming a concern. Missed classes are affecting your academic standing.",date:dateLabel()})}else if(G.flags.schoolToday){G.flags.missedSchool=0}let d=dateObj();d.setDate(d.getDate()+1);G.calendar.year=d.getFullYear();G.calendar.month=d.getMonth();G.calendar.day=d.getDate();refreshDailySchedule();G.life.energy=clamp(G.life.energy+Math.round(G.stats.stamina*.32));G.stats.stamina=clamp(G.stats.stamina+12);let newAge=age();if(newAge>G.life.age){G.life.age=newAge;G.life.legacy++;G.messages.unshift({from:"SYSTEM",text:"Happy birthday, "+G.player.name+". Another year, another chapter.",date:dateLabel()})}if(G.injury?.active){G.injury.days=Math.max(0,G.injury.days-1);if(!G.injury.days){G.injury.active=false;G.messages.unshift({from:"HEALTH UPDATE",text:"You have recovered from your injury. Return gradually.",date:dateLabel()})}}G.flags.schoolToday=false;G.flags.practiceToday=false;G.flags.openGymToday=false;G.flags.socialPostedToday=false;processNpcDay();updateNpcWorld();G.history.unshift({date:dateLabel(),event:"A new day began. Everyone has their own plans, relationships and routines."});G.history=G.history.slice(0,30);if(G.calendar.day===1){G.chapter=Math.min(8,(G.chapter||0)+1);G.messages.unshift({from:"LIFE UPDATE",text:"A new month begins. Your choices are adding up.",date:dateLabel()})}toast("A new day begins. Energy restored.")}
-function bond(id,n){ensureNpcWorld();if(!G.npcWorld.people[id]?.met)meetCharacter(id,"You spent time together.");let bd=dateObj();G.npcWorld.people[id].lastContact=bd.getFullYear()+"-"+String(bd.getMonth()+1).padStart(2,"0")+"-"+String(bd.getDate()).padStart(2,"0");G.relationships[id]=clamp((G.relationships[id]||0)+n);G.memories[id]=G.memories[id]||[];G.memories[id].unshift({date:dateLabel(),text:"You spent time together."});G.memories[id]=G.memories[id].slice(0,8)}
-function line(id){let p=PEOPLE[id];return (G.relationships[id]||0)>=9&&p.warm?p.warm:p.line}
-function escape(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function showTravelTransition(id){let e=$('travel-transition');if(!e)return;e.querySelector('b').textContent='TRAVELLING TO '+(PLACES[id]?.name||id).toUpperCase();e.classList.add('visible');e.setAttribute('aria-hidden','false')}
-function hideTravelTransition(){let e=$('travel-transition');if(e){e.classList.remove('visible');e.setAttribute('aria-hidden','true')}}
-function travel(id){if(id===G.place)return;soundEffect('travel');let cost={home:0,school:20,gym:15,court:15,park:20,downtown:25,community:15,market:15,waterfront:25}[id]||15;showTravelTransition(id);addTime(cost);G.place=id;G.visited[id]=true;for(const e of G.schedule||[]){if(e.date!==dateLabel()||e.location!==PLACES[id]?.name||scheduledState(e)!=='upcoming')continue;if(e.kind==='school'){toast("You arrived at "+PLACES.school.name+". Choose Attend classes to log attendance.");break}if(e.kind==='practice'){toast("You arrived at "+PLACES.gym.name+". Choose Team practice during practice hours.");break}if(e.kind==='open-gym'){toast("You arrived at "+PLACES.community.name+". Choose Attend an open gym session.");break}}for(const invite of Object.values(G.npcWorld?.invites||{})){if(invite.date===dateLabel()&&invite.place===id&&!invite.attended&&!invite.missed&&!invite.declined&&npcStatus(invite.from).here){invite.attended=true;bond(invite.from,2);G.history.unshift({date:dateLabel(),event:'You showed up for '+PEOPLE[invite.from].name+'. The friendship got stronger.'});toast('You made it. '+PEOPLE[invite.from].name+' is glad you came.')}}renderWorld();save();setTimeout(hideTravelTransition,420)}
-const NPC_ROUTINES={mom:{days:[0,1,2,3,4,5,6],from:6,to:23,place:"home",away:"Mum is out handling family errands. She is usually home in the morning and evening."},bestfriend:{days:[0,1,2,3,4,5,6],from:15,to:23,place:"court",away:"Darius is probably at practice or out with friends. Try the courts later in the afternoon."},closefriend:{days:[1,2,3,4,5],from:8,to:15,place:"school",away:"Amara is in lessons. Catch her after school or when she has free time."},marcus:{days:[1,2,3,4,5,6],from:15,to:21,place:"gym",away:"Coach Reed is not at the gym right now. Team sessions are usually later in the day."},amara:{days:[1,2,3,4,5],from:8,to:15,place:"school",away:"Amara is probably in class. School hours are the best time to find her."},malik:{days:[0,1,2,3,4,5,6],from:14,to:22,place:"court",away:"Malik is not around the courts right now. He usually shows up later."},jayden:{days:[0,1,2,3,4,5,6],from:15,to:21,place:"park",away:"Jayden is busy with his own routine. Try Riverside Park after school."},nina:{days:[0,1,2,3,4,5,6],from:16,to:23,place:"downtown",away:"Nina is at music lessons or rehearsing. Downtown gets lively in the evening."},elias:{days:[1,2,3,4,5,6],from:14,to:20,place:"community",away:"Elias is away from the centre. Youth programmes usually run in the afternoon."},sofia:{days:[1,2,3,4,5,6],from:9,to:19,place:"market",away:"Sofia's shop is closed right now. Try the market during the day."},leo:{days:[0,1,2,3,4,5,6],from:15,to:22,place:"waterfront",away:"Leo is out taking photographs. The waterfront is his usual evening spot."}};
+class LegacyApp {
+  constructor() {
+    this.manager = new GameStateManager();
+    this.stageEl = document.getElementById("three-stage");
+    this.fadeEl = document.getElementById("cinema-fade");
+    this.engine = new ThreeSceneEngine(this.stageEl);
+    this.director = new CameraDirector(this.engine.camera);
+    this.ballChoreo = new Basketball3DChoreographer(this.engine, this.director);
+    this.ui = new CinematicUI(this.manager, {
+      travelToScene: (placeId, customNote) => this.travelToScene(placeId, customNote),
+      loadSlot: (slotId) => this.loadAndEnter(slotId),
+      showMenu: () => this.showMenu()
+    });
 
-const NPC_DAILY_LIVES={
-mom:{weekday:[[6,9,"home","making breakfast"],[9,15,"market","running errands"],[15,18,"community","helping with a family programme"],[18,23,"home","spending time with family"]],weekend:[[7,11,"home","having a slow morning"],[11,16,"market","doing errands"],[16,23,"home","spending time with family"]]},
-bestfriend:{weekday:[[7,8,"home","getting ready"],[8,14,"school","in class"],[14,16,"home","taking a break"],[16,20,"court","playing basketball"],[20,23,"downtown","hanging out"]],weekend:[[9,13,"home","relaxing"],[13,18,"court","playing pickup"],[18,23,"downtown","with friends"]]},
-closefriend:{weekday:[[7,8,"home","getting ready"],[8,15,"school","in lessons"],[15,17,"school","studying"],[17,20,"downtown","meeting friends"],[20,23,"home","doing homework"]],weekend:[[9,12,"home","studying"],[12,17,"park","getting fresh air"],[17,22,"downtown","meeting friends"]]},
-marcus:{weekday:[[6,10,"home","planning practice"],[10,14,"market","handling errands"],[14,16,"gym","setting up practice"],[16,21,"gym","coaching the team"]],weekend:[[8,10,"home","resting"],[10,14,"gym","working with players"],[14,19,"park","taking a break"]]},
-amara:{weekday:[[7,8,"home","getting ready"],[8,15,"school","in class"],[15,17,"school","working on assignments"],[17,20,"downtown","meeting friends"],[20,23,"home","studying"]],weekend:[[9,12,"home","studying"],[12,17,"market","out with family"],[17,22,"downtown","meeting friends"]]},
-malik:{weekday:[[8,14,"school","at school"],[14,16,"home","resting"],[16,21,"court","working on his game"]],weekend:[[9,13,"home","relaxing"],[13,19,"court","playing pickup"],[19,22,"downtown","with friends"]]},
-jayden:{weekday:[[8,14,"school","at school"],[14,16,"home","resting"],[16,20,"park","training"],[20,23,"home","relaxing"]],weekend:[[9,12,"home","relaxing"],[12,18,"park","playing and training"],[18,22,"downtown","meeting friends"]]},
-nina:{weekday:[[8,15,"school","at music lessons"],[15,17,"home","practising music"],[17,22,"downtown","rehearsing"]],weekend:[[10,13,"home","working on music"],[13,17,"waterfront","taking a break"],[17,23,"downtown","performing or rehearsing"]]},
-elias:{weekday:[[7,12,"community","organising youth activities"],[12,14,"market","running errands"],[14,20,"community","mentoring young people"]],weekend:[[9,12,"home","with family"],[12,18,"community","helping at the centre"]]},
-sofia:{weekday:[[7,9,"home","opening the shop"],[9,18,"market","running her shop"],[18,21,"market","closing and restocking"]],weekend:[[8,10,"home","getting ready"],[10,16,"market","running the shop"],[16,20,"home","with family"]]},
-leo:{weekday:[[8,12,"waterfront","editing photographs"],[12,15,"downtown","looking for stories"],[15,21,"waterfront","taking photographs"]],weekend:[[9,13,"downtown","photographing the city"],[13,17,"park","taking portraits"],[17,22,"waterfront","shooting the sunset"]]}
-};
-const NPC_CONNECTIONS=[["bestfriend","malik",2,"basketball rivals who respect each other"],["bestfriend","jayden",1,"teammates who joke around"],["closefriend","amara",2,"classmates who share notes"],["amara","nina",1,"friends who meet after school"],["elias","marcus",1,"community basketball contacts"],["nina","leo",1,"creative collaborators"]];
-function npcRoutineAt(id,day,minute){let hour=minute/60;if(G?.flags?.usPrepWorld){let generated=G.npcWorld?.generated?.find(n=>n.id===id);if(generated){let weekday=day>=1&&day<=5,kind=generated.kind;if(kind==="coach")return {place:"gym",activity:hour<14?"reviewing film and planning practice":"coaching the team"};if(kind==="scout")return {place:hour>=15?"gym":"school",activity:hour>=15?"watching player development":"reviewing academic and player reports"};if(kind==="roommate")return hour<9||hour>=21?{place:"home",activity:"in the dorm"}:hour<15?{place:"school",activity:"in classes"}:{place:"park",activity:"meeting friends"};if(kind==="guide")return weekday&&hour>=7&&hour<16?{place:"school",activity:"helping new students"}:{place:"park",activity:"around campus"};if(kind==="athlete")return weekday?(hour<15?{place:"school",activity:"in classes"}:{place:"gym",activity:"training with the team"}):(hour<13?{place:"home",activity:"resting"}:{place:"court",activity:"playing basketball"});if(kind==="girl")return weekday?(hour<15?{place:"school",activity:"in lessons"}:hour<18?{place:"park",activity:"meeting friends"}:{place:"downtown",activity:"out with friends"}):(hour<14?{place:"home",activity:"studying"}:{place:"park",activity:"spending time with friends"});if(kind==="creator"||kind==="clout")return hour<14?{place:"market",activity:"editing posts and meeting people"}:{place:"downtown",activity:"filming or socialising"};return hour<15?{place:"school",activity:"going to classes"}:{place:"park",activity:"meeting people around campus"}}return {place:"home_country",activity:"keeping in touch from home"}}let groups=NPC_DAILY_LIVES[id];if(!groups)return {place:"home",activity:"going about their day"};let blocks=(day===0||day===6)?groups.weekend:groups.weekday,block=blocks.find(x=>hour>=x[0]&&hour<x[1]);return block?{place:block[2],activity:block[3]}:{place:"home",activity:"winding down"}}
-function ensureNpcWorld(){G.npcWorld=G.npcWorld||{people:{},connections:{},invites:{},lastDate:dateLabel()};G.npcWorld.people=G.npcWorld.people||{};G.npcWorld.connections=G.npcWorld.connections||{};G.npcWorld.invites=G.npcWorld.invites||{};G.npcWorld.generated=G.npcWorld.generated||[];restoreGeneratedNPCs();let d=dateObj(),today=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");for(const id of Object.keys(PEOPLE)){let r=G.npcWorld.people[id]||{};G.npcWorld.people[id]={place:r.place||"home",activity:r.activity||"going about their day",lastContact:r.lastContact||((id==="bestfriend"||id==="closefriend")?today:null),missedInvites:r.missedInvites||0,...r}}for(const [a,b,weight,label] of NPC_CONNECTIONS){let key=[a,b].sort().join("|");if(!G.npcWorld.connections[key])G.npcWorld.connections[key]={a,b,level:weight,label,meetings:0}}}
-const NPC_FIRST=["Aaliyah","Amara","Andre","Anthony","Bianca","Caleb","Camila","Chloe","Daniel","Dante","Elena","Ethan","Fatima","Gabriel","Hana","Isaac","Jade","Jamal","Jasmine","Jayden","Jordan","Kai","Lena","Leo","Luca","Maya","Mia","Noah","Nia","Olivia","Rafael","Rayan","Sofia","Theo","Tiana","Zara"];
-const NPC_LAST=["Adeyemi","Bennett","Brown","Costa","Cruz","Diallo","Edwards","Garcia","Hughes","Johnson","Khan","Mensah","Miller","Okafor","Romano","Silva","Taylor","Williams","Wilson"];
-const NPC_ROLES={scout:["REGIONAL BASKETBALL SCOUT","PREP-SCHOOL RECRUITER"],coach:["HEAD COACH","ASSISTANT COACH"],roommate:["DORM ROOMMATE"],guide:["STUDENT GUIDE","CAMPUS AMBASSADOR"],girl:["STUDENT","MUSIC STUDENT","FRIEND OF A FRIEND"],creator:["SOCIAL CREATOR","CAMPUS INFLUENCER","ASPIRING CONTENT CREATOR"],clout:["PARTY REGULAR · CLOUT CHASER","LOCAL SOCIAL PERSONALITY"],athlete:["LOCAL PLAYER","SCHOOL ATHLETE","BASKETBALL PROSPECT"],random:["STUDENT","LOCAL CREATIVE","FRIEND OF A FRIEND","PART-TIME WORKER"]};
-function restoreGeneratedNPCs(){if(!G?.npcWorld?.generated)return;for(const n of G.npcWorld.generated){if(!n?.id||!n.name)continue;PEOPLE[n.id]={name:n.name,role:n.role||"NEW FACE",line:n.line||"Hey, good seeing you again.",warm:n.warm||"We should catch up soon."};}}
-function generateNPC(kind="random",place=G.place){ensureNpcWorld();const pool=NPC_ROLES[kind]||NPC_ROLES.random;let first=NPC_FIRST[Math.floor(Math.random()*NPC_FIRST.length)],last=NPC_LAST[Math.floor(Math.random()*NPC_LAST.length)],name=first+" "+last;for(let tries=0;Object.values(PEOPLE).some(p=>p.name===name)&&tries<12;tries++){first=NPC_FIRST[Math.floor(Math.random()*NPC_FIRST.length)];last=NPC_LAST[Math.floor(Math.random()*NPC_LAST.length)];name=first+" "+last;}const id="generated_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7),role=pool[Math.floor(Math.random()*pool.length)];const bios={coach:"Westbridge basketball staff focused on defensive accountability, habits and academic eligibility.",scout:"An evaluator tracking player growth, composure under pressure and academic standing across the season.",roommate:"Your sophomore dorm roommate who is also balancing classes, campus life and distance from home.",guide:"A student ambassador who knows every corner of Westbridge Academic Hall and the campus circles.",girl:"A thoughtful Westbridge student with her own goals outside the gym.",creator:"Always looking for a moment worth posting. Their campus following grows fast.",clout:"Knows everybody by association and rarely misses a chance to attach themselves to a rising name.",athlete:"A competitive Westbridge player fighting for rotation minutes and coach trust.",random:"A new face on campus with their own classes, friendships and opinions."};const goals={coach:"Build a disciplined, eligible prep rotation.",scout:"Identify prospects with real two-way habits.",roommate:"Get through sophomore year without burning out.",guide:"Help new students settle into Westbridge.",girl:"Protect authentic friendships and focus on school.",creator:"Break campus stories and grow an audience.",clout:"Stay close to whoever is trending.",athlete:"Earn a starting spot and win the winter showcase.",random:"Find their footing at Westbridge."};const lines={coach:"Don't expect reputation from home to buy minutes here. Show me habits.",scout:"I watch how you defend, communicate and react when shots aren't falling.",roommate:"Welcome to the room. Let's figure out the campus schedule without wrecking our sleep.",guide:"Stick with me for the first week and you'll know every shortcut on campus.",girl:"You looked familiar from the quad. Are you settling in okay?",creator:"Campus moves fast. One big game or one party and everyone talks.",clout:"I feel like people are going to be talking about tonight.",athlete:"I heard you play. Let's see what you bring when practice gets physical.",random:"Hey, I don't think we've met. I'm "+first+"."};const warms={coach:"You're starting to earn trust with the staff. Keep stacking disciplined days.",scout:"Your consistency is showing up in our notes. Keep your grades clean too.",roommate:"Feels like we've got a real routine now. Glad we ended up roommates.",guide:"Always good catching up with you between classes.",girl:"I actually look forward to talking with you away from all the campus noise.",creator:"You keep it real — people respect that online too.",clout:"Look at us — everybody knows your name now.",athlete:"Iron sharpens iron. Good competing with you every day.",random:"Good seeing you again. We should catch up soon."};const line=lines[kind]||lines.random,warm=warms[kind]||warms.random,bio=bios[kind]||bios.random,goal=goals[kind]||goals.random;const record={id,name,role,line,warm,kind,bio,goal};G.npcWorld.generated.push(record);if(G.npcWorld.generated.length>80)G.npcWorld.generated.shift();PEOPLE[id]={name,role,line,warm};const metLabels={coach:"Westbridge coach evaluation.",scout:"Attended a Westbridge game to evaluate you.",roommate:"Assigned as your Westbridge dorm roommate.",guide:"Introduced as your Westbridge student guide."};G.npcWorld.people[id]={place,activity:"around campus",met:true,firstMet:dateLabel(),metReason:metLabels[kind]||"You crossed paths at "+PLACES[place]?.name+".",bio,goal,kind,following:false,lastContact:null,missedInvites:0};G.flags.metNPC=G.flags.metNPC||{};G.flags.metNPC[id]=true;G.relationships[id]=kind==="roommate"||kind==="guide"?2:1;const metOthers=Object.keys(G.npcWorld.people).filter(other=>other!==id&&G.npcWorld.people[other]?.met);if(metOthers.length){const other=metOthers[Math.floor(Math.random()*metOthers.length)],key=[id,other].sort().join("|");G.npcWorld.connections[key]={a:id,b:other,level:5,label:"new campus connection",meetings:0,lastMet:null};}G.history.unshift({date:dateLabel(),event:"You met "+name+" ("+role.toLowerCase()+")."});G.messages.unshift({from:"NEW FACE",text:name+" — "+role.toLowerCase()+". You can now check their profile and message them.",date:dateLabel()});return id;}
-function npcPublicPost(id,tone,context){const p=PEOPLE[id];if(!p)return;G.social=G.social||{posts:0,followers:0};G.social.publicFeed=G.social.publicFeed||[];const handle="@"+p.name.toLowerCase().replace(/[^a-z0-9]+/g,"_");let text;if(tone==="praise")text=["Met "+G.player.name+" tonight. Properly grounded, and the game speaks for itself.","People are sleeping on "+G.player.name+". Remember this name.","Good energy tonight. "+G.player.name+" is clearly putting in work."][Math.floor(Math.random()*3)];else if(tone==="criticism")text=["Not everyone is impressed by the hype around "+G.player.name+". Let's see consistency.","Everybody is talking about "+G.player.name+" after one good run. Relax.","The attention is getting louder than the actual results."][Math.floor(Math.random()*3)];else if(tone==="rumour")text=["That clip from last night is missing half the story. People are already running with it.","Funny how one party turns into a whole campus story by breakfast.","I heard something happened after the team left. Nobody seems to have the full story."][Math.floor(Math.random()*3)];else text=["Funny how everybody wants a picture now that "+G.player.name+" is getting noticed. I was here first.","Big things happening around "+G.player.name+". Stay close to people who know people.","Might have to get "+G.player.name+" on the next live. This could be a story."][Math.floor(Math.random()*3)];G.social.publicFeed.unshift({author:p.name,handle,text,tone,context,date:dateLabel()});G.social.publicFeed=G.social.publicFeed.slice(0,40);}
-function createPartyEncounter(){ensureNpcWorld();const ids=[generateNPC("girl","downtown"),generateNPC("creator","downtown"),generateNPC("clout","downtown")];const reputation=(G.life.fame||0)+(G.life.reputation||0);npcPublicPost(ids[0],"praise","party");npcPublicPost(ids[1],reputation>=12?"clout":"praise","party");npcPublicPost(ids[2],reputation>=8?"clout":"criticism","party");if(reputation>=10&&Math.random()<.22){npcPublicPost(ids[2],"rumour","party rumour");G.flags.activeRumour={date:dateLabel(),source:ids[2],resolved:false};G.messages.unshift({from:"CAMPUS CHAT",text:"A post from the party is spreading a rumour. The story may be exaggerated. Check Legacy Social before deciding whether to respond.",date:dateLabel()})}G.messages.unshift({from:"PARTY CHAT",text:"You met "+ids.map(id=>PEOPLE[id].name).join(", ")+". The night is already making its way onto Legacy Social.",date:dateLabel()});G.flags.lastPartyNPCs=ids;}
-function updateNpcWorld(){if(!G||!G.player)return;ensureNpcWorld();let day=dateObj().getDay(),minute=G.calendar.minutes,hour=Math.floor(minute/60);for(const id of Object.keys(PEOPLE)){let next=npcRoutineAt(id,day,minute),state=G.npcWorld.people[id];state.place=next.place;state.activity=next.activity;state.updated=dateLabel()+" "+clock()}let inviteRules=G.flags.usPrepWorld?[]:[["bestfriend","court",15,19,"Darius","Darius: We are running games at the courts. Come through if you are free."],["closefriend","downtown",17,20,"Amara","Amara: A few of us are grabbing something downtown. You should come."],["nina","downtown",17,22,"Nina","Nina: We are rehearsing downtown tonight. Come listen if you want."],["jayden","park",16,20,"Jayden","Jayden: I am at Riverside getting some work in. Pull up if you are around."]];G.flags.npcInvites=G.flags.npcInvites||{};for(const [id,place,from,to,name,message] of inviteRules){let state=G.npcWorld.people[id],key=dateLabel()+"|"+id;if(state.place===place&&hour>=from&&hour<to&&G.place!==place&&!G.flags.npcInvites[key]){G.flags.npcInvites[key]=true;G.npcWorld.invites[key]={from:id,place,date:dateLabel(),attended:false,missed:false,accepted:null,declined:false};G.messages.unshift({from:name.toUpperCase(),text:message,date:dateLabel()})}}for(const edge of Object.values(G.npcWorld.connections)){let a=G.npcWorld.people[edge.a],b=G.npcWorld.people[edge.b];if(a&&b&&a.place===b.place&&a.activity!=="winding down"&&b.activity!=="winding down"&&edge.lastMet!==dateLabel()){edge.lastMet=dateLabel();edge.meetings=(edge.meetings||0)+1;edge.level=Math.min(100,(edge.level||0)+1)}}if(G.flags.usPrepWorld&&hour>=15&&hour<21&&G.flags.generatedInviteDay!==dateLabel()&&Math.random()<.12){let candidates=(G.npcWorld.generated||[]).filter(n=>["park","downtown","market","gym"].includes(G.npcWorld.people[n.id]?.place)&&G.npcWorld.people[n.id]?.place!==G.place);if(candidates.length){let chosen=candidates[Math.floor(Math.random()*candidates.length)],place=G.npcWorld.people[chosen.id].place,key=dateLabel()+"|"+chosen.id;G.flags.generatedInviteDay=dateLabel();G.npcWorld.invites[key]={from:chosen.id,place,date:dateLabel(),attended:false,missed:false,accepted:null,declined:false};G.messages.unshift({from:PEOPLE[chosen.id].name.toUpperCase(),text:"I'm around "+PLACES[place].name+" later. Come through if you want to hang out.",date:dateLabel()})}}}
-function npcStatus(id){ensureNpcWorld();let state=G.npcWorld.people[id];if(!state)return {place:"Unknown",activity:"unavailable",here:false};return {place:PLACES[state.place]?.name||state.place,activity:state.activity,here:state.place===G.place}}
-function daysSinceContact(id){let raw=G.npcWorld?.people?.[id]?.lastContact;if(!raw)return 99;return Math.max(0,Math.floor((dateObj()-new Date(raw+"T12:00:00"))/86400000))}
-function processNpcDay(){ensureNpcWorld();let today=dateLabel();if(G.npcWorld.lastDate===today)return;for(const id of ["bestfriend","closefriend"]){let gap=daysSinceContact(id);if(gap>=5){G.relationships[id]=clamp((G.relationships[id]||0)-1);if(gap===5||gap===8)G.messages.unshift({from:PEOPLE[id].name.toUpperCase(),text:gap>=8?"Haven't heard from you in a while. Hope everything's good.":"You've been busy lately. We should catch up soon.",date:today})}}for(const invite of Object.values(G.npcWorld.invites||{})){if(invite.date!==today&&!invite.attended&&!invite.missed&&!invite.declined){invite.missed=true;let id=invite.from;G.npcWorld.people[id].missedInvites=(G.npcWorld.people[id].missedInvites||0)+1;G.relationships[id]=clamp((G.relationships[id]||0)-1);G.messages.unshift({from:PEOPLE[id].name.toUpperCase(),text:"I waited around, but you never made it. Maybe next time.",date:today})}}G.npcWorld.lastDate=today;G.messages=G.messages.slice(0,30)}
-function npcAvailable(id){let status=npcStatus(id);return status.here&&status.activity!=="winding down"}
+    this.activeEnv = null;
+    this.sceneActors = [];
+    this.currentBeatIdx = 0;
+    this.dockMode = "story"; // "story" | "explore" | "match"
+    this.shotCycleIdx = 0;
+    this.prototypeTourActive = false;
 
-function sceneIllustration(kind){let detail="";let crowd=(kind==="gym"||kind==="court")?'<g opacity=".78" fill="#17232b"><path d="M0 155Q100 120 200 155T400 150T600 155T800 145V205H0Z"/>'+Array.from({length:25},(_,i)=>'<circle cx="'+(18+i*32)+'" cy="'+(130+(i%3)*8)+'" r="10" fill="'+(i%4===0?"#d3a47b":"#293943")+'"/><path d="M'+(i*32+8)+' 145Q'+(i*32+16)+' 132 '+(i*32+24)+' 145L'+(i*32+29)+' 175H'+(i*32+3)+'Z" fill="'+(i%3===0?"#8b6656":"#33444d")+'"/>').join("")+'</g>':'';if(kind==="home")detail='<rect x="90" y="70" width="270" height="210" rx="5" fill="#263b42" stroke="#d9c29a" stroke-width="8"/><rect x="112" y="92" width="105" height="160" fill="#9bc0c2"/><path d="M165 92V252M112 170H217" stroke="#e8d5ad" stroke-width="7"/><rect x="390" y="220" width="240" height="92" rx="18" fill="#8d6655"/><rect x="425" y="194" width="170" height="55" rx="18" fill="#a87d64"/><path d="M380 312H655" stroke="#d3b88f" stroke-width="8"/><circle cx="690" cy="210" r="40" fill="#426d59"/><path d="M690 170V110M670 135L690 110L710 135" stroke="#426d59" stroke-width="12"/>';else if(kind==="school")detail='<path d="M110 175L400 65L690 175V330H110Z" fill="#d2c2a3"/><rect x="150" y="190" width="500" height="140" fill="#536b79"/>'+[190,280,370,460,550].map(x=>'<rect x="'+x+'" y="210" width="48" height="70" fill="#b9d1d1" stroke="#e4d7bd" stroke-width="7"/>').join("")+'<path d="M340 330V255H460V330" fill="#283a47"/><path d="M85 340H715" stroke="#d4c6a9" stroke-width="12"/>';else if(kind==="gym")detail='<rect x="70" y="80" width="660" height="250" fill="#32444c"/><path d="M70 285H730" stroke="#d1a878" stroke-width="6"/><path d="M400 80V330M280 80V330M520 80V330" stroke="#d1a878" stroke-width="3" opacity=".65"/><circle cx="400" cy="210" r="65" fill="none" stroke="#d1a878" stroke-width="4"/><path d="M680 150V255M680 160H730M690 180H730" stroke="#f0d7a4" stroke-width="7"/><path d="M700 185V205M680 205H720" stroke="#f0d7a4" stroke-width="5"/><circle cx="610" cy="286" r="22" fill="#d58a45" stroke="#432f26" stroke-width="3"/><path d="M588 286H632M610 264V308" stroke="#432f26" stroke-width="3"/>';else if(kind==="court")detail='<path d="M70 110H730V330H70Z" fill="#b57f57"/><path d="M70 110V330M730 110V330M70 215H730M400 110V330" stroke="#ead2aa" stroke-width="5" fill="none"/><circle cx="400" cy="220" r="65" fill="none" stroke="#ead2aa" stroke-width="4"/><path d="M115 145V260M95 160H135M665 145V260M645 160H685" stroke="#f0dfc0" stroke-width="6"/><path d="M115 145H95M665 145H685" stroke="#f0dfc0" stroke-width="6"/><path d="M80 80H720" stroke="#263b3b" stroke-width="10"/><path d="M90 80V320M160 80V320M230 80V320M300 80V320M370 80V320M440 80V320M510 80V320M580 80V320M650 80V320M720 80V320" stroke="#263b3b" stroke-width="2" opacity=".65"/>';else if(kind==="park")detail='<path d="M0 245Q170 185 330 255T800 245V420H0Z" fill="#4e8c89"/><path d="M0 300Q180 240 350 310T800 285" fill="none" stroke="#b6d5c6" stroke-width="9"/><path d="M80 320Q180 240 300 290T520 270" fill="none" stroke="#d8c39b" stroke-width="28"/>'+[90,210,630,730].map((x,i)=>'<rect x="'+(x-8)+'" y="150" width="16" height="150" fill="#493e32"/><circle cx="'+x+'" cy="135" r="'+(46+i*3)+'" fill="'+(i%2?"#416f55":"#527b55")+'"/>').join("");else if(kind==="downtown")detail='<rect x="50" y="130" width="145" height="220" fill="#344c5a"/><rect x="215" y="75" width="165" height="275" fill="#52616a"/><rect x="405" y="115" width="135" height="235" fill="#3c5260"/><rect x="560" y="55" width="180" height="295" fill="#66554c"/>'+[75,115,245,285,320,435,475,590,635,680].map((x,i)=>'<rect x="'+x+'" y="'+(i%2?145:185)+'" width="28" height="36" fill="#f3c68a" opacity=".85"/>').join("")+'<path d="M0 350H800" stroke="#d5aa76" stroke-width="10"/><path d="M120 350V235M120 235L150 205" stroke="#d9c39b" stroke-width="6"/>';else if(kind==="community")detail='<rect x="120" y="130" width="560" height="210" fill="#c6a77e"/><path d="M90 140L400 55L710 140Z" fill="#5b766b"/><rect x="170" y="175" width="135" height="115" fill="#4d6872"/><rect x="350" y="175" width="110" height="165" fill="#314753"/><rect x="505" y="175" width="125" height="115" fill="#4d6872"/><circle cx="730" cy="285" r="24" fill="#d58a45"/><path d="M706 285H754M730 261V309" stroke="#52372a" stroke-width="3"/>';else if(kind==="market")detail='<path d="M70 170L250 95L430 170V330H70Z" fill="#8b604b"/><path d="M370 170L550 95L730 170V330H370Z" fill="#b17b50"/><path d="M70 170H430L400 215H100Z" fill="#d5b078"/><path d="M370 170H730L700 215H400Z" fill="#a5b07a"/>'+[120,190,260,440,510,580,650].map(x=>'<rect x="'+x+'" y="235" width="42" height="62" fill="#d7c39d"/>').join("")+'<path d="M0 340H800" stroke="#d9c59e" stroke-width="12"/>';else detail='<path d="M0 245Q170 195 350 250T800 220V420H0Z" fill="#356d81"/><path d="M0 290Q160 245 330 295T800 275" fill="none" stroke="#a8d1d0" stroke-width="8"/><path d="M120 320H680M220 320V260M400 320V260M580 320V260" stroke="#8c7157" stroke-width="13"/><path d="M560 180L630 110L700 180Z" fill="#d7c39d"/><rect x="585" y="180" width="90" height="100" fill="#b9a17c"/><path d="M630 110V75" stroke="#e8d8b8" stroke-width="7"/><path d="M85 205L145 155L205 205Z" fill="#d8c39b"/><path d="M145 155V245" stroke="#d8c39b" stroke-width="5"/>';return '<svg viewBox="0 0 800 420" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#253f53"/><stop offset=".62" stop-color="#bd9674"/><stop offset="1" stop-color="#e0b98a"/></linearGradient><linearGradient id="floor" x2="0" y2="1"><stop stop-color="#59685c"/><stop offset="1" stop-color="#182a2c"/></linearGradient><radialGradient id="warmLight"><stop stop-color="#fff0c8" stop-opacity=".85"/><stop offset="1" stop-color="#e7b77d" stop-opacity="0"/></radialGradient><pattern id="grain" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".7" fill="#fff" opacity=".18"/><circle cx="7" cy="8" r=".6" fill="#101820" opacity=".15"/></pattern><filter id="softShadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="4"/><feOffset dy="4"/><feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="800" height="420" fill="url(#sky)"/><ellipse cx="665" cy="92" rx="190" ry="155" fill="url(#warmLight)"/><circle cx="665" cy="92" r="39" fill="#f8dca8" opacity=".82"/><path d="M0 245V175H65V205H120V145H180V220H245V180H300V230H370V155H430V218H500V175H560V230H625V150H690V220H750V180H800V270Z" fill="#253b46" opacity=".28"/><path d="M0 330Q180 295 360 330T800 315V420H0Z" fill="url(#floor)"/><g filter="url(#softShadow)">'+detail+'</g>'+crowd+'<rect width="800" height="420" fill="url(#grain)" opacity=".42"/><path d="M0 390H800" stroke="#e4c69b" stroke-width="3" opacity=".45"/></svg>'}
-function npcPortraitSvg(id){let p={mom:["#754b39","#382c2a","#ba805b","#d8a18a"],bestfriend:["#80543c","#171b20","#3b7181","#e4ad85"],closefriend:["#9b684b","#17191e","#8b5260","#e6b79c"],marcus:["#744b36","#17191d","#42586b","#d99b7d"],amara:["#87583f","#1b191c","#527a69","#e5b49b"],malik:["#986847","#17191e","#b56e3f","#e5b28d"],jayden:["#6d4938","#29201d","#657c9b","#d9a286"],nina:["#d0a17e","#5b332b","#a15b62","#f0c5a8"],elias:["#80543d","#1c2024","#52765d","#dca68a"],sofia:["#d6aa88","#6a4432","#8b6e4e","#f0c7ad"],leo:["#d2a27e","#4b342e","#506e82","#edc2a3"]}[id]||["#875b43","#202026","#566b7a","#e2b59b"];let hair=id==="nina"||id==="sofia"?"M23 39Q18 7 50 8Q82 7 77 42L70 30Q53 19 29 34Z":"M22 39Q16 7 50 8Q84 7 78 43L70 29Q54 18 29 34Z";return '<svg viewBox="0 0 100 110" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="portraitBg" x2="1" y2="1"><stop stop-color="'+p[2]+'"/><stop offset="1" stop-color="#1b2b35"/></linearGradient></defs><rect width="100" height="110" fill="url(#portraitBg)"/><circle cx="50" cy="47" r="42" fill="#ffffff" opacity=".07"/><path d="M8 110Q10 77 36 73H64Q90 77 92 110Z" fill="'+p[2]+'"/><path d="M39 69H61V85H39Z" fill="'+p[0]+'"/><ellipse cx="50" cy="43" rx="26" ry="31" fill="'+p[0]+'"/><path d="'+hair+'" fill="'+p[1]+'"/><path d="M34 47Q39 44 43 47M57 47Q62 44 66 47" stroke="#231c1b" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="40" cy="49" r="2" fill="#17191d"/><circle cx="61" cy="49" r="2" fill="#17191d"/><path d="M50 51L47 61L53 61" stroke="#754c3b" stroke-width="2" fill="none"/><path d="M42 68Q50 73 58 68" stroke="#613b35" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M25 35Q20 15 43 9M76 35Q80 15 58 9" stroke="'+p[1]+'" stroke-width="7" fill="none" stroke-linecap="round" opacity=".9"/><path d="M31 85L50 95L69 85" fill="none" stroke="#ffffff" stroke-width="2" opacity=".35"/></svg>'}
-function metPeopleHere(){ensureNpcWorld();return Object.keys(PEOPLE).filter(id=>!!(G.npcWorld.people[id]?.met||G.flags.metNPC?.[id]||G.memories[id]?.length)&&npcAvailable(id))}
-function meetCharacter(id,reason){if(!PEOPLE[id])return;ensureNpcWorld();let state=G.npcWorld.people[id];if(state.met)return;G.flags.metNPC=G.flags.metNPC||{};G.flags.metNPC[id]=true;state.met=true;state.firstMet=dateLabel();state.metReason=reason||"You were introduced.";G.history.unshift({date:dateLabel(),event:"You met "+PEOPLE[id].name+". "+state.metReason});G.messages.unshift({from:"NEW FACE",text:PEOPLE[id].name+" is now in your circle. You can find their profile and keep in touch.",date:dateLabel()})}function renderNPC(id){let box=$("npc-dialogue");ensureNpcWorld();let here=metPeopleHere(),featured=id&&here.includes(id)?id:here[0];if(!featured||!PEOPLE[featured]){box.hidden=true;return}box.hidden=false;$("npc-role").textContent=PEOPLE[featured].role+" · AROUND NOW";$("npc-name").textContent=PEOPLE[featured].name;$("npc-line").textContent=line(featured);const av=box.querySelector(".npc-avatar");if(av)av.innerHTML=npcPortraitSvg(featured);let talkBar=box.querySelector(".npc-quick-talk");if(!talkBar){talkBar=document.createElement("div");talkBar.className="npc-quick-talk";const col=box.querySelector("div:last-child");if(col)col.appendChild(talkBar)}talkBar.innerHTML=here.map(nid=>'<button class="small-btn" data-quick-talk="'+nid+'">TALK · '+escape(PEOPLE[nid].name.split(" ")[0].toUpperCase())+'</button>').join("");talkBar.querySelectorAll("[data-quick-talk]").forEach(btn=>btn.onclick=()=>talk(btn.dataset.quickTalk))}
-function renderWorld(){updateNpcWorld();let p=PLACES[G.place]||PLACES.home;$("scene-art").innerHTML=sceneIllustration(p.art);$("hud-location").textContent=p.name.toUpperCase();$("scene-category").textContent=p.category;$("scene-time").textContent=clock();$("scene-heading").textContent=p.heading;$("story-text").textContent=p.text;$("scene-visual").style.background=({home:"linear-gradient(145deg,#526a65,#a28b70 52%,#202e2b)",school:"linear-gradient(145deg,#516d82,#b1a58d 58%,#263d48)",gym:"linear-gradient(145deg,#253b46,#6b6659 58%,#172b2e)",court:"linear-gradient(145deg,#526e83,#b78c5d 60%,#263c37)",park:"linear-gradient(145deg,#456e65,#b7a37a 58%,#234638)",downtown:"linear-gradient(145deg,#243d56,#b17854 60%,#192a3b)",community:"linear-gradient(145deg,#476a61,#c0a27a 60%,#263d37)",market:"linear-gradient(145deg,#7a6656,#c39a6a 58%,#39443a)",waterfront:"linear-gradient(145deg,#244d66,#bb8c69 60%,#182c3a)"})[p.art];$("story-date").textContent=dateLabel();renderNPC(p.npc);$("choice-list").innerHTML="";p.actions.forEach(a=>{let b=document.createElement("button"),d=a[2]||{},time=d.time?d.time+" MIN":d.startMatch?"GAME TIME":d.sleep?"UNTIL TOMORROW":"NO TIME COST";let effects=Object.entries(d).filter(([k,v])=>["shooting","finishing","passing","defense","flair","fitness","stamina","academics","discipline","confidence","energy","cash","fame","rep","legacy","chemistry","coachTrust"].includes(k)&&typeof v==="number").map(([k,v])=>(k==="energy"?(v>0?"Energy +":"Energy "):k==="cash"?"Cash ":k==="rep"?"Reputation ":k==="coachTrust"?"Coach trust ":k.charAt(0).toUpperCase()+k.slice(1)+" ")+(v>0?"+":"")+v).join(" · ");b.className="choice-btn";b.innerHTML="<div>"+escape(a[0])+"<small>"+escape(a[1])+"</small><span class=\"action-cost\">⌛ "+escape(time)+(effects?" · "+escape(effects):"")+"</span></div>";b.onclick=()=>act(a);$("choice-list").appendChild(b)});$("result-feed").textContent=G.history[0]?.event||"Your story is yours to write.";const continueBtn=$("continue-story-btn");if(continueBtn){const stage=G.story?.stage||0,done=stage>=20,ready=!done&&arcSceneAllowed(stage);continueBtn.textContent=done?"STORY ARC COMPLETE":ready?"CONTINUE STORY →":"VIEW STORY OBJECTIVE →";continueBtn.disabled=done;continueBtn.onclick=()=>{if(done)panel("story");else if(arcSceneAllowed(stage))playArcScene(stage);else panel("story")}}renderHud();renderMapMini();renderSchedule()}
-function renderHud(){if(!G)return;$("hud-clock").textContent=clock();$("hud-date").textContent=dateLabel();$("scene-time").textContent=clock();if($("explore-current-time"))$("explore-current-time").textContent=clock();if($("explore-current-place"))$("explore-current-place").textContent=(PLACES[G.place]||PLACES.home).name.toUpperCase();$("hud-energy").textContent=G.life.energy+" / 100";$("energy-meter").style.width=G.life.energy+"%";$("hud-cash").textContent=currencySymbol()+G.life.cash;$("hud-fame").textContent=G.life.fame;$("hud-rep").textContent=G.life.reputation;$("summary-name").textContent=G.player.name;$("summary-meta").textContent="AGE "+age()+" · "+G.player.archetype.toUpperCase();$("avatar-initial").textContent=G.player.name[0].toUpperCase();$("summary-overall").textContent=Math.round(["shooting","finishing","passing","defense","flair"].reduce((n,k)=>n+G.stats[k],0)/5);$("summary-level").textContent=G.life.level;$("summary-stamina").textContent=G.stats.stamina;$("summary-academics").textContent=G.stats.academics;$("summary-legacy").textContent=G.life.legacy}
-function renderMapMini(){let ids=Object.keys(PLACES);$("mini-pins").innerHTML=ids.map((id,i)=>'<i class="mini-pin '+(id===G.place?"current":"")+'" title="'+PLACES[id].name+'" style="left:'+(10+i%3*37)+'%;top:'+(12+Math.floor(i/3)*31)+'%"></i>').join("");$("location-list").innerHTML=ids.map(id=>'<button class="location-pill '+(id===G.place?"current":"")+'" data-go="'+id+'">'+PLACES[id].short+'</button>').join("");$("location-list").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>requestTravel(b.dataset.go))}
-function refreshDailySchedule(){let day=dateObj().getDay(),date=dateLabel(),schoolBreak=isSchoolBreak();G.schedule=[];G.flags.firedEvents={};G.flags.practiceToday=false;G.flags.openGymToday=false;if(!G.flags.usPrepWorld){if(G.career.games<1)G.schedule.push({id:"national-final",kind:"tournament",time:"18:00",name:"National Youth Tournament Final",location:PLACES.court.name,date});return}if(day>=1&&day<=5&&age()>=5&&age()<=19&&!schoolBreak)G.schedule.push({id:"school",kind:"school",time:"08:00",name:"School classes",location:PLACES.school.name,date});if([1,3,5].includes(day)&&!schoolBreak)G.schedule.push({id:"practice",kind:"practice",time:"17:00",name:"Team practice",location:PLACES.gym.name,date});if(day===6&&!schoolBreak)G.schedule.push({id:"open-gym",kind:"open-gym",time:"11:00",name:"Community open gym",location:PLACES.community.name,date});if(day===5)G.schedule.push({id:"open-mic",kind:"social",time:"19:00",name:"Campus social night",location:PLACES.downtown.name,date});if(day===6)G.schedule.push({id:"park-run",kind:"social",time:"15:00",name:"Weekend pickup run",location:PLACES.court.name,date});G.schedule.sort((a,b)=>a.time.localeCompare(b.time))}
-function renderSchedule(){let today=G.schedule.filter(x=>x.date===dateLabel()).sort((a,b)=>a.time.localeCompare(b.time));$('schedule-preview').innerHTML=today.length?today.slice(0,5).map(x=>{let state=scheduledState(x).toUpperCase();return '<div class="schedule-item event-'+state.toLowerCase()+'"><span class="schedule-time">'+x.time+'</span><span class="schedule-name">'+escape(x.name)+'<small>'+escape(x.location)+' · '+state+'</small></span></div>'}).join(''):'<p class="empty-note">No fixed events today. Make your own plans.</p>'}
-function playStoryScene(key){let e=STORY_SCENES[key];if(!e)return;let body='<p class="lead">'+e.text+'</p><div class="choice-list">'+e.choices.map((o,i)=>'<button class="choice-btn" data-story-choice="'+i+'"><div>'+o[0]+'<small>'+o[1]+'</small></div></button>').join("")+'</div>';modal(e.title,body,e.sub);document.querySelectorAll("[data-story-choice]").forEach(b=>b.onclick=()=>{let choice=e.choices[+b.dataset.storyChoice],effects=choice[2];for(let [k,v] of Object.entries(effects)){if(k==="bestfriend"||k==="closefriend")bond(k,v);else delta({[k]:v})}if(choice[3])G.career.path=choice[3];G.flags["story_"+key]=true;G.flags.storyChoices=G.flags.storyChoices||{};G.flags.storyChoices[key]=choice[0];G.history.unshift({date:dateLabel(),event:"Story decision: "+e.title+" — "+choice[0]+"."});G.messages.unshift({from:"LIFE UPDATE",text:"You chose: "+choice[0]+". People and opportunities will remember.",date:dateLabel()});closeModal();renderWorld();save()})}
-
-const MAIN_STORY_SCENES={
-opening:{title:"The night everything changed",sub:"PROLOGUE · THE GRAND FINAL",text:"Long before anyone called you a prospect, you were just a kid from PLAYER_HOMETOWN, PLAYER_COUNTRY. PLAYER_CONTEXT Your family saw the missed shots and the quiet setbacks. Friends remember the early mornings, the local games and the times you nearly gave up. There were no scouts waiting at every practice. You earned your place one day at a time. Now, after years of work, your team has reached the final of the biggest youth tournament in your country. The stands are full. This is the game people will remember. Play it your way.",beats:[["MUM","I remember when you were playing on that cracked court with a ball that barely held air. Whatever happens, I am proud of the work you put in."],["BEST FRIEND","All those days we talked about reaching a final. We're actually here. Don't let the moment swallow you."],["COMMENTATOR","The final of the national grand tournament. One game separates these young players from a moment they may never forget."]],choices:[["Control the game and make the right reads","Stay composed, trust your preparation and influence every possession.",{discipline:2,passing:2,confidence:1},"steady"],["Take over when the moment demands it","Attack the pressure and make the biggest plays yourself.",{confidence:3,fame:2,flair:2},"spotlight"],["Lift the whole team","Lead through communication, effort and unselfish basketball.",{chemistry:3,rep:2,passing:1},"community"]]},
-arrival:{title:"The first door opens",sub:"CHAPTER 1 · RECRUITMENT",text:"The final buzzer sounds. Your performance has put you on the radar. Coaches, academy directors and scouts begin asking questions, but attention is not the same as a guaranteed contract. Now you must decide which opportunity deserves your future — and what you are willing to leave behind.",beats:[["TOURNAMENT DIRECTOR","Your performance has attracted serious interest. The representatives want to speak with you and your family."],["MUM","An opportunity can change your life. Just make sure you understand the school, the basketball programme, the costs and where you will live."]],choices:[["Explore the first development opportunity","Start conversations, compare the level and ask for the full terms.",{confidence:2,coachTrust:2,academics:1},"first-opportunity"],["Keep every pathway open","Request details from all interested programmes before choosing.",{discipline:3,academics:2,rep:1},"compare-offers"],["Stay home and keep building","You are not ready to leave your country just because people are watching.",{chemistry:2,legacy:2,discipline:1},"stay-home"]]},
-foundation:{title:"Nobody gets a shortcut",sub:"CHAPTER 2 · BUILD YOUR FOOTING",text:"A few days in, the first impressions are settling. At school, Amara notices you checking the time between lessons. At The Cage, Coach Reed watches whether you finish drills or only show up when the ball is out. You cannot be everywhere at once. The first real test is not a big game — it is whether you can build a routine without letting one part of your life collapse.",beats:[["AMARA","You keep saying you want to make it. What does your plan look like when nobody is watching?"],["COACH REED","I don't need a speech. Show me you can be consistent — in class and in this gym."]],choices:[["Build a balanced weekly routine","Protect school, training and recovery. Progress may be slower, but it will last.",{discipline:3,academics:2,fitness:1,coachTrust:1},"balanced"],["Prioritise basketball development","Take extra court time and accept that your schedule gets tighter.",{shooting:1,finishing:1,flair:1,coachTrust:2,energy:-3},"basketball-first"],["Make school your foundation","Improve your grades and make sure basketball does not close other doors.",{academics:4,discipline:2,confidence:1},"education-first"]]},
-opportunity:{title:"A chance with conditions",sub:"CHAPTER 3 · THE FIRST DOOR",text:"After your first proper run in Southside, Coach Reed asks you to stay behind. A regional development programme is reviewing young players. He can recommend you, but he will not promise selection. The staff look at your game, your grades, your attitude and how you respond when you are not the first option. Darius wants you to take the chance. Jayden worries the team will lose another player to a bigger opportunity.",beats:[["COACH REED","I can put your name forward. I cannot make them pick you. If I recommend you, I need to know you understand what comes with it."],["JAYDEN","Every time someone gets noticed, the rest of us are supposed to act like it doesn't change anything."]],choices:[["Put your name forward","You accept the pressure and compete for the opportunity.",{coachTrust:2,confidence:2,fame:1},"prospect"],["Ask for the full development plan","Get the schedule, standards and education requirements before committing.",{coachTrust:3,discipline:2,academics:1},"measured"],["Tell Coach Reed you want to earn it with the team first","You are not rejecting the opportunity, but you will not abandon your responsibilities.",{chemistry:3,rep:2,legacy:1},"team-first"]]},
-conflict:{title:"The room gets smaller",sub:"CHAPTER 4 · EARN THE ROOM",text:"The attention has changed the mood around the team. Malik says you have started forcing plays. Jayden thinks you are listening more to Darius than to your teammates. Darius says they are uncomfortable because you are improving. Coach Reed hears enough to know this will not fix itself. The next game is coming, and the team will remember how you handle this more than what you say.",beats:[["MALIK","You want every possession to prove you're the guy. That's not how five people play."],["DARIUS","Don't let them make you smaller just because you're getting noticed."],["COACH REED","You can be ambitious without making everyone else your enemy. Decide what matters."]],choices:[["Hear them out and take responsibility","Own the parts you can control and rebuild trust.",{chemistry:4,rep:2,discipline:1},"unifier"],["Stand your ground","You refuse to apologise for wanting to compete at a higher level.",{confidence:3,fame:1,chemistry:-2},"individualist"],["Challenge Malik on the court","Turn the tension into a direct test. Respect is not guaranteed.",{flair:2,confidence:2,chemistry:-1},"challenger"]]},
-evaluation:{title:"The evaluation weekend",sub:"CHAPTER 5 · NO GUARANTEES",text:"The regional programme has confirmed an evaluation session. It is not a scholarship, a contract or a promise of a future. It is a room full of players who all believe they belong. The coaches will look at decisions under pressure, defensive effort, communication, physical readiness and how you respond to feedback. Your school record and conduct are part of the assessment too. This is where your preparation meets reality.",beats:[["COACH REED","Don't chase highlights. Make the right read. Defend. Communicate. If you make a mistake, respond to the next play."],["AMARA","Whatever happens, don't let one weekend decide how you see yourself."]],choices:[["Take the evaluation and compete","Choose the harder room and accept that selection is uncertain.",{fame:3,coachTrust:2,confidence:2},"regional"],["Ask for feedback and a development plan","You want a clear route to improve, selected or not.",{discipline:3,academics:2,coachTrust:1},"development"],["Stay local for now","You decide your foundation needs more time before the next jump.",{chemistry:3,legacy:2,rep:2},"foundation"]]},
-aftermath:{title:"The work after the applause",sub:"CHAPTER 6 · WHAT YOU CARRY FORWARD",text:"The evaluation is over. Maybe you impressed someone. Maybe you found out how far you still have to go. The result is not the whole story. Malik remembers whether you competed honestly. Jayden remembers whether you came back for the team. Coach Reed remembers how you handled feedback. Your grades, your body and your relationships are still part of the life you have to live tomorrow. The next chapter is bigger than one selection list.",beats:[["DARIUS","So what's the move now? Not the dream. The actual next step."],["MUM","I'm proud when you keep your word to yourself. Whatever door opens, walk through it with your head clear."]],choices:[["Build the complete player","Commit to long-term development, recovery and team play.",{discipline:3,fitness:2,legacy:2,chemistry:1},"complete-player"],["Chase the next level","Seek stronger competition, exposure and recruitment opportunities.",{fame:3,confidence:2,coachTrust:1},"ambition"],["Protect education and every future option","Keep basketball serious without making it your only possible future.",{academics:3,discipline:3,legacy:1},"balanced-future"]]}
-};
-const MAIN_QUESTS=[
-["One last game at home","Your journey begins with a game in the place that made you.","Make the opening decision."],
-["A different kind of beginning","Southside is unfamiliar. Establish your priorities and start building your circle.","Choose how you want to approach your first days."],
-["Nobody gets a shortcut","School, training and recovery all compete for your time.","Attend school once and complete two training or team-practice sessions."],
-["A chance with conditions","Coach Reed can recommend you for a regional development evaluation.","Play your first game and decide whether to pursue the opportunity."],
-["The room gets smaller","Your ambition is changing the team's relationships.","Play three games and decide how to respond to the conflict."],
-["The evaluation weekend","A regional programme wants to see how you perform under pressure.","Play five games and choose your evaluation route."],
-["The work after the applause","The first major opportunity is behind you. Your next direction is yours to choose.","Play seven games and decide what kind of future you are building."]
-];
-
-/* The original chapter schema remains available for older saves; legacy transition identifiers adult_transition and retirement_transition are reserved. The active campaign is ARC_SCENES. */
-/* Legacy save compatibility: SOUTHSIDE CHRONICLES is retired; Arc 1 is the active campaign. */
-const ARC_NAME="ARC 1 · U.S. PREP INTERNATIONAL";
-const ARC_SCENES=[
-{title:"Before the world knows you",sub:"PROLOGUE · THE YEARS THAT BROUGHT YOU HERE",text:"PLAYER_NAME's story did not begin beneath arena lights. It began in PLAYER_HOMETOWN, in the ordinary rhythm of family life, school mornings and familiar streets. PLAYER_CONTEXT\n\nBasketball arrived as something simple: a ball, a place to play and the feeling that there was always one more shot to take. At first, nobody was calling you a prospect. You were just a young player learning the game — missing easy finishes, struggling against stronger opponents, staying late to get a little better. Some days the court was crowded. Other days it was almost empty. You kept coming back.\n\nSchool and basketball grew side by side. There were classes to get through, responsibilities at home and practices that left your legs heavy. Your family saw the work even when nobody else did. So did the friends who played beside you, argued with you after losses and challenged you to prove that yesterday's best was not good enough. You learned that talent could get you noticed, but consistency was what kept you improving.\n\nThen came the tournaments. Longer journeys. Better opponents. Games where one mistake could change everything. You earned your place on the team not because the path was easy, but because you kept showing up. Now, at sixteen, all those small moments have led to one night: the national youth tournament final. The stands are full, the lights are bright, and people who have never heard your name are about to watch you play. Whatever happens, this is the first page — not the whole story.",beats:[["MUM","I've watched you grow through every early morning and every difficult game. Remember, this is one night. Your character is built by what you do before and after it."],["DARIUS COLE · BEST FRIEND","We used to talk about making it to a stage like this when we were playing on those local courts. Look around, bro. We made it here. Now go play your game."],["ARENA ANNOUNCER","Welcome to the national youth championship final. One game remains. The next chapter starts tonight."]],choices:[["Stay composed and make the right reads","Trust the work you've put in. Let the game come to you.",{discipline:2,passing:2,confidence:1},"steady"],["Attack the moment","Take responsibility when the game gets tight. You didn't come this far to hide.",{confidence:2,flair:2,fame:1},"aggressive"],["Lead through the team","Communicate, defend and make everyone better. A final is bigger than one player.",{chemistry:3,rep:2,defense:1},"team-first"]]},
-{title:"The final whistle",sub:"CHAPTER 1 · THE NATIONAL GRAND FINAL",text:"The final is over. Your performance has given people something to talk about. Maybe you helped your team lift the trophy; maybe the result hurt. Either way, a coach has asked to speak with you and your family. An American prep-school representative has requested your game film and academic record. Interest is not an offer, and an offer is not a guaranteed place. You have earned a conversation — nothing more.",beats:[["TOURNAMENT COACH","A scout asked about you. I told them what you did well and what still needs work. Don't mistake attention for arrival."],["MUM","Let's listen. We need to understand the school, the basketball level, the costs, the housing and the education before making any decision."]],choices:[["Listen carefully and ask for an evaluation","You want to know what level they believe you can handle.",{confidence:2,coachTrust:2},"evaluation"],["Ask about the academic and financial details first","Basketball matters, but the whole opportunity has to make sense.",{academics:2,discipline:2},"due-diligence"],["Speak with your coach before responding","You want an honest assessment from someone who knows your game.",{coachTrust:3,chemistry:1},"trusted-advice"]]},
-{title:"The Westbridge offer",sub:"CHAPTER 2 · A DECISION THAT CHANGES EVERYTHING",text:"The school is Westbridge Preparatory Academy, a fictional American boarding school with a competitive basketball programme. Its staff have reviewed your film and school record. They are willing to bring you into their international recruitment process. There is no promise of a starting role, a scholarship or a professional future. The next step is a formal evaluation and a conversation about the practical details.",beats:[["WESTBRIDGE RECRUITMENT DIRECTOR","We recruit potential, not finished products. You would need to earn your place in the classroom and on the court."],["FAMILY","We need to know what support is available, who is responsible for you, and what happens if basketball does not work out."]],choices:[["Accept the invitation and begin the process","You are ready to take the opportunity seriously.",{confidence:2,discipline:1,academics:1},"us-prep-school"],["Request written details before accepting","You want the full academic, financial and residential terms first.",{discipline:3,academics:2},"us-prep-school-due-diligence"],["Ask for a family meeting with the school","You want everyone responsible for your future in the same conversation.",{rep:1,academics:2,confidence:1},"family-meeting"]]},
-{title:"The conversation at home",sub:"CHAPTER 3 · WHAT YOU LEAVE BEHIND",text:"The opportunity is real enough to make the decision difficult. Leaving means stepping away from familiar streets, friends, teammates and family routines. Staying means continuing to build where you are. There is no perfect answer. You talk through the risks, the support system and what you hope to become.",beats:[["MUM","I won't pretend this is easy. But if you go, go because you understand the work ahead — not because you think America will make you a star."],["BEST FRIEND","I'm proud of you. Just don't become one of those people who forgets everybody back home."]],choices:[["Commit to the move and stay connected","You accept the challenge without pretending it will be easy.",{confidence:2,legacy:1},"committed"],["Set clear expectations with your family","You agree on regular calls, school updates and honest conversations.",{discipline:2,relationships:1},"family-plan"],["Take one last day with your people","You make time for the people who helped you reach this point.",{chemistry:2,energy:3},"goodbye-day"]]},
-{title:"Departure",sub:"CHAPTER 4 · A NEW COUNTRY",text:"The travel day arrives. Your documents are checked, your bags are packed and the people who came to say goodbye are trying to keep the moment light. The flight is long. You are leaving the routines you know for a school where nobody owes you trust or playing time. Your phone keeps lighting up with messages from home.",beats:[["BEST FRIEND · MESSAGE","Text me when you land. And don't start talking with an American accent after two days."],["MUM","Keep your documents safe. Eat properly. Call when you arrive."]],choices:[["Keep your head clear and focus on the next step","You treat the move as the beginning of a new responsibility.",{discipline:2,confidence:1},"focused"],["Stay on the phone with home","You need familiar voices before the next chapter starts.",{relationships:1,energy:2},"connected"],["Take in the moment","You let yourself feel the size of the change.",{legacy:1,confidence:1},"reflective"]]},
-{title:"Westbridge Preparatory Academy",sub:"CHAPTER 5 · ARRIVAL IN AMERICA",text:"The school shuttle turns through the gates of Westbridge Preparatory Academy. The campus is larger than you expected. Students cross the quad, a team is finishing a workout inside the arena, and the academic buildings are already busy. This is not a holiday or a basketball camp. It is where you will live, study, train and compete. You are an international student starting over.",beats:[["RESIDENT LIFE STAFF","Welcome to Westbridge. We'll get you checked in, show you the dormitory and explain who to contact if you need help."],["YOURSELF","New country. New school. Same game. Now I have to prove I belong."]],choices:[["Take time to understand the campus","Learn the layout before rushing into the next thing.",{discipline:2,academics:1},"settle-in"],["Head straight to the basketball arena","You want to see the programme and meet the coaches.",{confidence:2,coachTrust:1},"basketball-first"],["Call home before unpacking","You want your family to see that you arrived safely.",{relationships:2,energy:1},"call-home"]]},
-{title:"A room, a roommate and a first impression",sub:"CHAPTER 6 · THE FIRST CONNECTIONS",text:"Your dorm room is smaller than the future you imagined, but it is yours for now. Your roommate is already unpacking. Down the hall, students are introducing themselves and trying to work out who the new international recruit is. You are not required to become friends with everyone. The first impression is only the beginning.",beats:[["ROOMMATE","You're the new basketball player, right? I'm not going to pretend I know your whole story. What's your name?"],["STUDENT GUIDE","I'll show you the important places. The campus is easy once you know where everything is."]],choices:[["Be open and introduce yourself properly","You make an effort without trying too hard.",{relationships:2,confidence:1},"open"],["Keep it low-key and unpack first","You prefer to settle in before meeting everybody.",{discipline:2,energy:2},"reserved"],["Ask about the school and team culture","You want to understand how things work here.",{academics:1,coachTrust:1},"curious"]]},
-{title:"The first basketball evaluation",sub:"CHAPTER 7 · EARN YOUR PLACE",text:"The coaching staff runs you through an evaluation. They assess your physical readiness, decision-making, defensive effort, communication and response to feedback. The other players are not waiting to make room for you. Some have been in the programme for years. Your reputation from home is a footnote here. The work starts now.",beats:[["HEAD COACH","We don't promise minutes to recruits. We look at what you do when you're tired, when you make a mistake and when the ball isn't coming to you."],["ASSISTANT COACH","Play the right way. Compete. Talk. Then listen to the feedback."]],choices:[["Compete aggressively but stay within the team","You show confidence without forcing every possession.",{confidence:2,coachTrust:2,chemistry:1},"balanced-competitor"],["Focus on defense and effort","You make yourself useful before asking for a bigger role.",{defense:2,fitness:1,coachTrust:2},"defensive-identity"],["Show your creation and scoring ability","You want the staff to see your offensive tools.",{flair:2,finishing:1,confidence:1},"offensive-identity"]]},
-{title:"The first day of classes",sub:"CHAPTER 8 · MORE THAN AN ATHLETE",text:"The school day begins. Your timetable is unfamiliar, the classroom expectations are different and every teacher has their own style. A basketball schedule will not excuse missed assignments. You are here to earn an education as well as a place in the programme.",beats:[["ACADEMIC ADVISER","If you need help, ask early. Falling behind quietly is harder to fix than asking questions."],["CLASSMATE","You new here? I can show you where the next class is if you want."]],choices:[["Ask questions and get organised","You build a routine before the workload grows.",{academics:3,discipline:2},"organised"],["Make a point of meeting classmates","You want a life at school beyond basketball.",{relationships:2,confidence:1},"social"],["Keep your focus on class and training for now","You decide not to overcommit in the first week.",{discipline:2,fitness:1},"focused-student"]]},
-{title:"People beyond the roster",sub:"CHAPTER 9 · YOUR CIRCLE STARTS FORMING",text:"A few days into school, faces are becoming familiar. You start recognising people in the cafeteria, study spaces and student quad. Some are athletes. Some have no interest in basketball. One student has a camera out more often than not; another seems to know everybody. You decide who gets to know you.",beats:[["STUDENT GUIDE","People here have their own circles. Don't assume the loudest person is the most important."],["ROOMMATE","A few of us are going to grab food after classes. You coming?"]],choices:[["Join them and meet people naturally","You give friendships a chance to develop.",{relationships:2,confidence:1},"join-circle"],["Spend time with one or two people","You prefer a smaller, more genuine circle.",{relationships:2,discipline:1},"small-circle"],["Keep your distance until you feel settled","You are not going to force friendships.",{discipline:1,confidence:1},"slow-start"]]},
-{title:"The season starts moving",sub:"CHAPTER 10 · A PLACE IN THE ROTATION",text:"The first weeks have passed. Practices are sharper, the team is learning its rotations and the first competitive games are on the calendar. The coach has not promised a role. Your minutes depend on how you train, how you defend and whether teammates trust your decisions. A good practice can help. A bad stretch can cost you.",beats:[["TEAM CAPTAIN","Nobody gets minutes because they have a story. You earn them every week."],["HEAD COACH","Your next step is consistency. I need to see the same focus in practice that you show in an evaluation."]],choices:[["Earn trust through consistency","You prioritise reliable decisions and team defense.",{coachTrust:3,chemistry:2,discipline:1},"consistency"],["Push for a larger offensive role","You ask for responsibility and accept the pressure.",{confidence:2,flair:1,coachTrust:1},"bigger-role"],["Focus on development before demanding minutes","You accept that your first role may be limited.",{discipline:2,fitness:2,coachTrust:1},"development"]]},
-{title:"The campus after dark",sub:"CHAPTER 11 · LIFE OUTSIDE BASKETBALL",text:"A teammate invites you to a social night near campus. Students from different circles are there. Music is playing, people are taking photos and conversations move quickly. You meet someone who seems genuinely curious about you, and someone else who appears more interested in being seen with a basketball player. You have to decide how you move through the night.",beats:[["NEW STUDENT","You're the international player, right? I've seen you around the arena. What are you like when you're not playing?"],["CAMPUS CREATOR","This place is full of stories. People are going to post about tonight."]],choices:[["Enjoy the night but keep your boundaries","You socialise without losing control of your choices.",{relationships:2,confidence:1},"balanced-night"],["Lean into the social scene","You meet more people and accept the attention.",{fame:2,rep:1},"social-night"],["Leave early and protect tomorrow's routine","You decide rest matters more tonight.",{discipline:2,energy:2},"early-night"]]},
-{title:"Midseason pressure",sub:"CHAPTER 12 · WHEN THE ROOM GETS SMALLER",text:"The season is no longer new. A teammate is frustrated about minutes, the team has dropped a close game and the academic workload is building. You are also learning that being far from home can make ordinary problems feel bigger. The way you respond now will shape the people around you.",beats:[["TEAMMATE","Some of us have been here longer. It feels like the new recruits get all the attention."],["ROOMMATE","You don't have to act like everything is fine. This place can be a lot at first."]],choices:[["Listen and help steady the group","You choose leadership over ego.",{chemistry:3,rep:2,confidence:1},"unifier"],["Stand up for your own place","You refuse to let other people decide what you deserve.",{confidence:2,chemistry:-1},"assertive"],["Ask the coach for honest feedback","You focus on what you can actually control.",{coachTrust:3,discipline:2},"feedback"]]},
-{title:"The first semester closes",sub:"CHAPTER 13 · WINTER BREAK",text:"The first semester ends. Grades are posted, the team reviews its progress and students begin making plans for the break. You have made mistakes, learned the campus and started building relationships. Some people have become important. Others remain names you recognise. You check in with home and decide what needs to change before the next semester.",beats:[["ACADEMIC ADVISER","Your first report is a snapshot, not a verdict. Build on what is working and address what isn't."],["MUM · MESSAGE","I want to hear the truth, not just that everything is perfect. How are you really doing?"]],choices:[["Review your weaknesses and make a plan","You set clear goals for school, basketball and wellbeing.",{academics:2,discipline:3},"plan"],["Prioritise recovery and family","You make space to reset before the next stretch.",{energy:5,relationships:2},"recovery"],["Use the break to train harder","You want to return physically and technically sharper.",{fitness:2,flair:1,discipline:1},"extra-work"]]},
-{title:"A different kind of confidence",sub:"CHAPTER 14 · SECOND SEMESTER",text:"The campus feels less unfamiliar now. You know the routes, the teachers and the rhythm of the team. That does not mean everything is easy. The second semester brings new expectations, harder games and the consequences of choices made in the first half of the year. You are no longer just trying to fit in. You are deciding what kind of person you want to be here.",beats:[["ROOMMATE","You seem more settled. I guess this place is starting to feel normal."],["HEAD COACH","The next step is consistency over time. One good week doesn't define you."]],choices:[["Build a balanced second-semester routine","You protect school, recovery and basketball.",{discipline:2,academics:2,fitness:1},"balanced-second"],["Take on more responsibility with the team","You ask to contribute beyond your own minutes.",{chemistry:2,coachTrust:2,confidence:1},"team-responsibility"],["Expand your life outside the team","You invest in friendships and interests beyond basketball.",{relationships:2,rep:1},"wider-life"]]},
-{title:"A scout in the stands",sub:"CHAPTER 15 · ATTENTION IS NOT A PROMISE",text:"A regional evaluator has attended one of the team's games. The coach confirms that your name has been noted, but nobody is offering a scholarship or a professional contract. The scout wants to see consistency, academic progress and how you handle a role that may change from game to game.",beats:[["SCOUT","I have seen a few clips and one game. That's not enough to make a decision. Keep developing and make sure your schoolwork is in order."],["ASSISTANT COACH","Don't play for the scout. Play the right way. People who know the game notice the details."]],choices:[["Ask for specific areas to improve","You want useful feedback, not empty praise.",{discipline:2,coachTrust:2,academics:1},"feedback-seeking"],["Stay focused on the team","You refuse to let outside attention change your game.",{chemistry:2,confidence:1},"team-first"],["Use the attention as motivation","You accept the pressure and commit to the work.",{confidence:2,flair:1,discipline:1},"motivated"]]},
-{title:"The final stretch",sub:"CHAPTER 16 · WHAT YOU HAVE BUILT",text:"The final stretch of the school year arrives. The team is preparing for its last major tournament, teachers are setting final assessments and friendships are being tested by changing schedules. You have more experience than the student who arrived months ago, but the year is not finished until you handle the last challenge.",beats:[["TEAM CAPTAIN","We've all had a different season. Let's finish it properly."],["CLASSMATE","You better not disappear after exams. People are actually used to seeing you around now."]],choices:[["Put the team first in the final games","You focus on winning possessions, not headlines.",{chemistry:3,coachTrust:2},"team-finish"],["Take responsibility in decisive moments","You accept that the team may need you to create.",{confidence:2,flair:2},"clutch-finish"],["Protect your body and manage fatigue","You make smart decisions about workload and recovery.",{fitness:2,discipline:2},"healthy-finish"]]},
-{title:"Final exams and final games",sub:"CHAPTER 17 · TWO KINDS OF PRESSURE",text:"The academic year reaches its most demanding week. Your final exams and the team's last games overlap. You cannot prepare for everything at the last minute. Your decisions about time, sleep and priorities now have consequences.",beats:[["TEACHER","You have made progress, but I need to see that you understand the material. This is your responsibility."],["HEAD COACH","We want to compete, but your education matters. Communicate if the schedule becomes too much."]],choices:[["Prioritise exam preparation and communicate with the team","You protect your academic standing.",{academics:3,discipline:2},"academics-first"],["Balance both with a strict schedule","You organise your time and protect recovery.",{academics:2,coachTrust:1,discipline:2},"balanced-finals"],["Accept the challenge and compete hard","You trust your preparation and commit to both.",{confidence:2,fitness:1},"compete-finals"]]},
-{title:"The year-end review",sub:"CHAPTER 18 · THE REPORT",text:"The last school obligations are complete. Your grades, attendance and basketball record are reviewed. The coach gives you an honest assessment of your role and development. Some areas improved. Others need serious work. You are not being crowned anything. You are being shown where you stand.",beats:[["ACADEMIC ADVISER","You have completed the year. Your record shows the work you put in and the areas that still need attention."],["HEAD COACH","You have a foundation now. Sophomore year is complete. What comes next depends on how you use the summer."]],choices:[["Set a clear junior-year development target","You choose one basketball weakness and one academic priority.",{discipline:3,academics:1},"junior-target"],["Focus on building your body and skill base","You plan a measured summer of development.",{fitness:2,flair:1},"summer-development"],["Protect the relationships you built","You want to keep the people who made this year matter.",{relationships:2,legacy:1},"relationships-first"]]},
-{title:"Sophomore year complete",sub:"ARC 1 · U.S. PREP INTERNATIONAL · END",text:"The dormitory is quieter now. Bags are packed, the campus has emptied for summer and your phone is full of messages from people you met along the way. Back home, your family wants to hear everything. At Westbridge, the coaches already have a plan for the next season. You arrived as an unknown international prospect. You leave sophomore year with a basketball record, academic results, friendships, rivalries, memories and a better understanding of what the next level demands. You are not finished. You have finally built a place to continue from.",beats:[["MUM","I'm proud of you. Not because everything went perfectly, but because you kept going and learned how to handle more than basketball."],["ROOMMATE","Summer's here. Don't get comfortable. Junior year is going to be different."],["HEAD COACH","Enjoy the break. Then come back ready to work. You have earned the right to compete for more — not the right to stop improving."]],choices:[["Finish the arc and save my sophomore-year record","The next chapter will begin after this completed school year.",{legacy:3,confidence:2},"arc-complete"],["Review my year before moving on","You want to look at the whole journey and what needs work.",{discipline:2,academics:1},"year-review"],["Stay connected with the people who matter","You choose to protect the relationships built here.",{relationships:3,rep:1},"stay-connected"]]}
-];
-const ARC_QUESTS=ARC_SCENES.map((x,i)=>{
- const objs=[
-  "Make your opening decision before the national grand final.",
-  "Play the national grand final at the arena, then respond to recruitment interest.",
-  "Evaluate the Westbridge Preparatory Academy invitation and terms.",
-  "Talk with your family at home about leaving for prep school.",
-  "Complete your travel preparations and depart for Westbridge.",
-  "Arrive at Westbridge Preparatory Academy and get oriented.",
-  "Meet your dorm roommate and student guide.",
-  "Complete 1 basketball workout at the Performance Center and play your first Westbridge game.",
-  "Start your first day of classes at Westbridge Academic Hall.",
-  "Attend at least 1 school day at Westbridge Academic Hall.",
-  "Play 2 Westbridge official games and complete 1 team practice (Mon/Wed/Fri 15:30–19:30).",
-  "Explore campus social life and build your circle beyond the roster.",
-  "Play another official Westbridge game (4 total) and attend 2 class days.",
-  "Play your 5th game and attend 3 class days to close Semester 1 and enter Winter Break.",
-  "Return from Winter Break and begin Second Semester.",
-  "Reach 6 official games, 4 class days and 2 team practices to earn a scout evaluation.",
-  "Reach 7 official games and 5 class days to enter the final stretch.",
-  "Reach 8 official games and 6 class days to enter Final Exams and final games.",
-  "Reach 9 official games and 7 class days for your sophomore year-end review.",
-  "Reach 10 official games, 8 class days and 3 team practices to complete Sophomore Year."
- ];
- return {title:x.title,description:x.text,objective:objs[i]||"Continue the story and live through the school year."};
-});
-function isUSHomeCountry(){return /^(united states|united states of america|usa|u\.s\.a\.?|us|america|american)$/i.test((G?.player?.country||"").trim())}
-function homeCountryContext(){let c=(G.player.country||"").toLowerCase(),h=G.player.hometown||G.player.country;if(/nigeria/.test(c))return "In "+h+", basketball grew through school tournaments, community courts and the people who kept showing up when nobody was watching.";if(/ghana|senegal/.test(c))return "In "+h+", basketball meant neighborhood courts, school competition and finding chances to play against stronger teams.";if(/italy|spain|france|belgium|serbia|lithuania/.test(c))return "In "+h+", basketball developed through local clubs, school life and the long work of earning a place in a team system.";if(/brazil/.test(c))return "In "+h+", basketball was part of the rhythm of neighborhood courts, school competition and community life.";if(/japan/.test(c))return "In "+h+", basketball grew through school gyms, club practice and the discipline of team competition.";if(isUSHomeCountry())return "In "+h+", basketball meant school competition, local gyms and the long grind of earning attention in a crowded talent pool.";return "In "+h+", basketball became part of everyday life through school, local clubs, community courts and the people who believed in you."}
-function arcDays(){let start=G.flags.arcStartDate;if(!start)return 0;let a=new Date(start+"T00:00:00"),b=dateObj(),from=Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()),to=Date.UTC(b.getFullYear(),b.getMonth(),b.getDate());return Math.max(0,Math.floor((to-from)/86400000))}
-function applyArcWorld(){const campus=[
-["home","Westbridge Dormitory","RESIDENCE","Your room is your base. Unpack, rest, study and keep in touch with home.","home",null,[["Rest and recover in your room","ENERGY + · RECOVERY",{energy:15,stamina:2,time:35}],["Study and finish homework","ACADEMICS + · DISCIPLINE +",{academics:3,discipline:2,energy:-4,time:45}],["Call home","FAMILY CONNECTION",{time:10,phone:true}],["Sleep / end the day","REST · NEXT DAY",{sleep:true,time:0}]]],
-["school","Westbridge Academic Hall","EDUCATION","Classrooms, teachers, exams and assignments. Your education is part of the opportunity.","school",null,[["Attend classes","ACADEMICS + · ATTENDANCE",{academics:3,discipline:1,energy:-10,time:300,school:true}],["Study Mathematics","MATH GRADE +",{academics:2,energy:-4,time:45,grade:"math",gradeDelta:3}],["Study English","ENGLISH GRADE +",{academics:2,energy:-4,time:45,grade:"english",gradeDelta:3}],["Study Science","SCIENCE GRADE +",{academics:2,energy:-4,time:45,grade:"science",gradeDelta:3}],["Talk with classmates","MEET A CLASSMATE",{confidence:1,time:20,meetNPC:"random"}]]],
-["gym","Westbridge Performance Center","BASKETBALL","The team facility is where roles are earned. Coaches notice effort, communication and consistency.","gym",null,[["Shooting workout","SHOOTING + · FATIGUE",{shooting:2,energy:-10,stamina:-2,time:55,training:"shooting"}],["Finishing and footwork","FINISHING + · FATIGUE",{finishing:2,energy:-10,stamina:-2,time:55,training:"finishing"}],["Handle and playmaking","CREATION + · FATIGUE",{flair:2,passing:1,energy:-10,stamina:-2,time:55,training:"playmaking"}],["Defense and positioning","DEFENSE + · FATIGUE",{defense:2,energy:-9,stamina:-2,time:50,training:"defense"}],["Strength and conditioning","FITNESS +",{fitness:2,energy:-13,stamina:-3,time:65,training:"conditioning"}],["Team practice","COACH TRUST · TEAM CHEMISTRY",{practice:true,coachTrust:2,chemistry:2,energy:-12,stamina:-2,time:90,training:"playmaking"}]]],
-["court","Westbridge Arena","BASKETBALL","The arena is where the team plays and where your minutes have to be earned.","court",null,[["Play an official team game","WESTBRIDGE PREP GAME · 4 × 10-MIN QUARTERS",{startMatch:true,matchMode:"prep-season"}],["Join an open-court pickup run","PICKUP · FIRST TO 11 · WIN BY 2",{startMatch:true,matchMode:"pickup"}],["Watch film and study opponents","BASKETBALL IQ",{passing:1,defense:1,discipline:1,time:35}],["Work on your handle","FLAIR +",{flair:1,energy:-6,stamina:-1,time:30}]]],
-["park","Student Quad","CAMPUS LIFE","Students cross the quad between classes. It is a place to run into people and make plans.","park",null,[["Spend time with people from the dorm","MEET SOMEONE NEW",{confidence:1,time:35,meetNPC:"random"}],["Take a recovery walk","ENERGY +",{energy:8,stamina:1,time:20}],["Sit outside and catch up on messages","PHONE & SOCIAL",{time:10,phone:true}]]],
-["downtown","Campus Town Center","SOCIAL LIFE","The town around Westbridge has cafés, food spots, student hangouts and occasional parties.","downtown",null,[["Explore the town","GET TO KNOW THE AREA",{confidence:1,time:35}],["Go to a student house party","SOCIAL NIGHT · MEET PEOPLE",{energy:-8,cash:-10,fame:1,time:120,party:true}],["Get something to eat","ENERGY + · CASH −",{energy:12,cash:-8,time:25}]]],
-["community","Student Recreation Center","STUDENT LIFE","A shared space for clubs, recreation and students who are not part of the basketball programme.","community",null,[["Join a student activity","MEET PEOPLE",{confidence:1,time:45,meetNPC:"random"}],["Study in the quiet area","ACADEMICS +",{academics:3,discipline:1,energy:-4,time:45}],["Attend an open gym session","SATURDAY OPEN GYM · BASKETBALL +",{openGym:true,flair:1,passing:1,confidence:1,energy:-6,stamina:-1,time:60}]]],
-["market","Campus Cafe","FOOD & SOCIAL","A busy campus café where athletes, students and staff cross paths.","market",null,[["Grab a meal","ENERGY + · CASH −",{energy:14,stamina:1,cash:-7,time:20}],["Work a campus café shift","CASH + · ENERGY −",{cash:24,energy:-11,stamina:-2,time:120,work:true}],["Talk with someone new","MEET A STUDENT",{confidence:1,time:20,meetNPC:"random"}]]],
-["waterfront","Town Green","QUIET SPACE","A quieter place away from the arena and classrooms. Sometimes you need room to think.","waterfront",null,[["Take a quiet walk","RECOVERY",{energy:5,discipline:1,time:25}],["Call a friend from home","KEEP YOUR ROOTS",{time:10,phone:true}],["Reflect on the week","CONFIDENCE +",{confidence:1,legacy:1,time:20}]]]
-];for(const [id,name,category,text,art,npc,actions] of campus){PLACES[id]={name,short:name.split(" ").slice(0,2).join(" ").toUpperCase(),category,heading:BASE_PLACES[id]?.heading||name,text,art,npc,actions}}}
-function setupHomeCountryWorld(){const c=G.player.country||"Home country",h=G.player.hometown||c;PLACES.home={name:h+" · Home",short:"HOME",category:"HOME COUNTRY",heading:"The place that made you.",text:"Your life in "+c+" is familiar: family, school, friends and the courts where you learned the game.",art:"home",npc:null,actions:[["Get ready for the final","PREPARE",{discipline:1,energy:4,time:20}],["Check your phone","MESSAGES",{time:5,phone:true}],["Head to the national tournament","TRAVEL TO THE ARENA",{time:15,destination:"court"}],["Sleep / end the day","REST",{sleep:true,time:0}]]};PLACES.school={name:h+" · School",short:"SCHOOL",category:"EDUCATION",heading:"The life you are leaving.",text:"Your school and everyday routine helped shape the player you are becoming.",art:"school",npc:null,actions:[["Attend classes","ACADEMICS +",{academics:2,discipline:1,time:180,school:true}],["Study","ACADEMICS +",{academics:2,time:35}]]};PLACES.gym={name:h+" · Community Gym",short:"COMMUNITY GYM",category:"BASKETBALL",heading:"Where you learned the game.",text:"A familiar local gym. It is not a shortcut to the next level; it is where you built your foundation.",art:"gym",npc:null,actions:[["Work on your shooting","SHOOTING +",{shooting:2,energy:-8,time:45,training:"shooting"}],["Work on your finishing","FINISHING +",{finishing:2,energy:-8,time:45,training:"finishing"}],["Work on your handle","CREATION +",{flair:2,passing:1,energy:-8,time:45,training:"playmaking"}]]};PLACES.court={name:h+" National Tournament Arena",short:"NATIONAL FINAL",category:"NATIONAL TOURNAMENT",heading:"The biggest game at home.",text:"Your team has reached the national grand final. The stands are full. Play the game and make your own story.",art:"court",npc:null,actions:[["Play the national grand final","NATIONAL GRAND FINAL · PLAY MATCH",{startMatch:true}],["Warm up before tip-off","PREPARE",{fitness:1,energy:-3,time:20}],["Call your family","FAMILY",{time:5,phone:true}]]};PLACES.park={name:h+" · Local Park",short:"LOCAL PARK",category:"COMMUNITY",heading:"A familiar place.",text:"A public park where people meet, play and spend time outside.",art:"park",npc:null,actions:[["Take a recovery walk","ENERGY +",{energy:8,stamina:1,time:20}],["Relax before the final","RECOVERY",{energy:5,time:20}]]};PLACES.downtown={name:h+" · Town Center",short:"TOWN CENTER",category:"CITY LIFE",heading:"Your hometown.",text:"The streets and small businesses that make the place familiar.",art:"downtown",npc:null,actions:[["Explore the town","GET TO KNOW THE AREA",{confidence:1,time:30}],["Get something to eat","ENERGY + · CASH −",{energy:10,cash:-5,time:20}]]};PLACES.community={name:h+" · Community Center",short:"COMMUNITY",category:"COMMUNITY",heading:"A place to belong.",text:"A shared space for local programmes and people from the neighbourhood.",art:"community",npc:null,actions:[["Volunteer locally","REPUTATION +",{rep:2,legacy:1,time:45}],["Study quietly","ACADEMICS +",{academics:2,time:35}]]};PLACES.market={name:h+" · Market",short:"MARKET",category:"LOCAL LIFE",heading:"Everyday life.",text:"A local market where familiar faces cross paths.",art:"market",npc:null,actions:[["Buy a meal","ENERGY + · CASH −",{energy:10,cash:-5,time:15}]]};PLACES.waterfront={name:h+" · Public Space",short:"PUBLIC SPACE",category:"QUIET SPACE",heading:"A moment to think.",text:"A quiet public place to take a breath before the next chapter.",art:"waterfront",npc:null,actions:[["Take a quiet walk","RECOVERY",{energy:5,discipline:1,time:20}]]};}
-function restoreArcCharacters(){if(!G?.flags?.usPrepWorld)return;let f=G.flags;if(f.placeNPCs){for(const [place,id] of Object.entries(f.placeNPCs)){if(PLACES[place]&&PEOPLE[id])PLACES[place].npc=id}}if(f.westbridgeCoach&&PEOPLE[f.scoutNPC||f.westbridgeCoach])PLACES.gym.npc=f.scoutNPC||f.westbridgeCoach;if(f.roommateNPC&&PEOPLE[f.roommateNPC])PLACES.home.npc=f.roommateNPC;if(f.studentGuideNPC&&PEOPLE[f.studentGuideNPC])PLACES.school.npc=f.studentGuideNPC;if(f.firstCampusFriend&&PEOPLE[f.firstCampusFriend])PLACES.park.npc=f.firstCampusFriend;if(f.campusCreator&&PEOPLE[f.campusCreator])PLACES.downtown.npc=f.campusCreator;}
-function arcSceneAllowed(stage){
- const metCount=Object.keys(G.flags?.metNPC||{}).length;
- if(stage===0)return true;
- if(stage===1)return G.career.games>=1;
- if(stage===7)return (G.story.trainingSessions||0)>=1&&G.career.games>=2;
- if(stage===9)return G.school.attendance>=1;
- if(stage===10)return G.career.games>=3&&(G.story.practiceSessions||0)>=1;
- if(stage===11)return G.career.games>=3&&metCount>=5;
- if(stage===12)return G.career.games>=4&&G.school.attendance>=2;
- if(stage===13)return G.career.games>=5&&G.school.attendance>=3;
- if(stage===14)return G.career.games>=5&&G.school.attendance>=3&&(G.story.completed||[]).includes("arc_13")&&(G.calendar.year>=2027||(G.calendar.month===11&&G.calendar.day>=21)||G.career.games>=6);
- if(stage===15)return G.career.games>=6&&G.school.attendance>=4&&(G.story.practiceSessions||0)>=2;
- if(stage===16)return G.career.games>=7&&G.school.attendance>=5;
- if(stage===17)return G.career.games>=8&&G.school.attendance>=6;
- if(stage===18)return G.career.games>=9&&G.school.attendance>=7;
- if(stage===19)return G.career.games>=10&&G.school.attendance>=8&&(G.story.practiceSessions||0)>=3&&(G.story.completed||[]).includes("arc_18");
- return true;
-}
-function storyProgress(){
- let st=G.story||{},stage=Math.min(st.stage||0,19),tr=st.trainingSessions||0,pr=st.practiceSessions||0,g=G.career.games||0,att=G.school.attendance||0,met=Object.keys(G.flags?.metNPC||{}).length;
- if(stage===1)return [Math.min(1,g),1,"National Final: "+Math.min(1,g)+"/1"];
- if(stage===7)return [Math.min(1,tr)+Math.min(1,Math.max(0,g-1)),2,"Workouts: "+Math.min(1,tr)+"/1 · Westbridge games: "+Math.min(1,Math.max(0,g-1))+"/1"];
- if(stage===9)return [Math.min(1,att),1,"Classes attended: "+Math.min(1,att)+"/1"];
- if(stage===10)return [Math.min(3,g)+Math.min(1,pr),4,"Games: "+Math.min(3,g)+"/3 · Team practices: "+Math.min(1,pr)+"/1"];
- if(stage===11)return [Math.min(5,met),5,"People met: "+Math.min(5,met)+"/5"];
- if(stage===12)return [Math.min(4,g)+Math.min(2,att),6,"Games: "+Math.min(4,g)+"/4 · Classes: "+Math.min(2,att)+"/2"];
- if(stage===13)return [Math.min(5,g)+Math.min(3,att),8,"Games: "+Math.min(5,g)+"/5 · Classes: "+Math.min(3,att)+"/3"];
- if(stage===14)return [arcSceneAllowed(14)?1:0,1,arcSceneAllowed(14)?"Second Semester ready":"Rest a day in Winter Break or play a game"];
- if(stage===15)return [Math.min(6,g)+Math.min(4,att)+Math.min(2,pr),12,"Games: "+Math.min(6,g)+"/6 · Classes: "+Math.min(4,att)+"/4 · Practices: "+Math.min(2,pr)+"/2"];
- if(stage===16)return [Math.min(7,g)+Math.min(5,att),12,"Games: "+Math.min(7,g)+"/7 · Classes: "+Math.min(5,att)+"/5"];
- if(stage===17)return [Math.min(8,g)+Math.min(6,att),14,"Games: "+Math.min(8,g)+"/8 · Classes: "+Math.min(6,att)+"/6"];
- if(stage===18)return [Math.min(9,g)+Math.min(7,att),16,"Games: "+Math.min(9,g)+"/9 · Classes: "+Math.min(7,att)+"/7"];
- if(stage===19)return [Math.min(10,g)+Math.min(8,att)+Math.min(3,pr),21,"Games: "+Math.min(10,g)+"/10 · Classes: "+Math.min(8,att)+"/8 · Practices: "+Math.min(3,pr)+"/3"];
- return [arcSceneAllowed(stage)?1:0,1,ARC_QUESTS[stage]?.objective||"Make your next story decision"];
-}
-function buildArc1Report(){
- const depth=careerDepthInfo(),eligible=isAcademicallyEligible(),g=Math.max(1,G.career.games||0);
- const metPeople=Object.keys(G.npcWorld?.people||{}).filter(id=>!!(G.npcWorld.people[id]?.met||G.flags?.metNPC?.[id]));
- const closePeople=metPeople.filter(id=>(G.relationships[id]||0)>=6||G.npcWorld.people[id]?.dating);
- const majorEvents=(G.history||[]).slice(0,8).map(x=>x.date+" — "+x.event);
- const outlook=eligible&&depth.overall>=62&&G.career.coachTrust>=8
-  ?"Strong sophomore foundation: varsity starter candidate with regional scouts tracking your junior season."
-  :eligible
-  ?"Academically eligible for junior year. Keep stacking practices and summer skill work to climb the depth chart."
-  :"Summer academic recovery is recommended to protect varsity eligibility entering junior year.";
- return {
-  completedAt:dateLabel(),
-  gradeLevel:G.school.gradeLevel||"Sophomore · Grade 10",
-  attendance:G.school.attendance||0,
-  grades:{...G.school.grades},
-  eligible,
-  games:G.career.games||0,
-  wins:G.career.wins||0,
-  draws:G.career.draws||0,
-  losses:G.career.losses||0,
-  points:G.career.points||0,
-  assists:G.career.assists||0,
-  stops:G.career.stops||0,
-  ppg:G.career.games?((G.career.points||0)/g).toFixed(1):"0.0",
-  apg:G.career.games?((G.career.assists||0)/g).toFixed(1):"0.0",
-  pickupGames:G.career.pickupGames||0,
-  pickupWins:G.career.pickupWins||0,
-  pickupLosses:G.career.pickupLosses||0,
-  pickupPoints:G.career.pickupPoints||0,
-  overall:depth.overall,
-  archetype:G.player.archetype,
-  role:depth.unit,
-  mpg:depth.mpg,
-  coachTrust:G.career.coachTrust||0,
-  chemistry:G.career.chemistry||50,
-  practiceSessions:G.story?.practiceSessions||0,
-  trainingSessions:G.story?.trainingSessions||0,
-  fame:G.life.fame||0,
-  reputation:G.life.reputation||0,
-  legacy:G.life.legacy||0,
-  cash:G.life.cash||0,
-  circleCount:metPeople.length,
-  closeCount:closePeople.length,
-  majorEvents,
-  outlook
- };
-}
-function storyPanelContent(){
- let st=G.story||{},stage=st.stage||0,done=stage>=20,q=ARC_QUESTS[Math.min(stage,19)],decisions=Object.entries(st.decisions||{}),prog=storyProgress();
- let report=done?(G.school.yearReport||buildArc1Report()):null;
- let yearCard=done?(
-  '<article class="data-card"><h3>BASKETBALL PERFORMANCE · SOPHOMORE YEAR</h3>'+
-  '<div class="data-row"><span>Team &amp; role</span><b>'+escape(G.career.team||"Westbridge")+" · "+escape(report.role||"Prospect")+'</b></div>'+
-  '<div class="data-row"><span>Projected minutes</span><b>'+escape(report.mpg||"—")+'</b></div>'+
-  '<div class="data-row"><span>Official record</span><b>'+report.wins+'W · '+(report.draws||0)+'D · '+report.losses+'L ('+report.games+' GP)</b></div>'+
-  '<div class="data-row"><span>Scoring &amp; playmaking</span><b>'+report.points+' PTS ('+(report.ppg||"0.0")+' PPG) · '+report.assists+' AST ('+(report.apg||"0.0")+' APG)</b></div>'+
-  '<div class="data-row"><span>Defensive stops</span><b>'+(report.stops||0)+'</b></div>'+
-  '<div class="data-row"><span>Coach trust &amp; chemistry</span><b>'+report.coachTrust+' trust · '+(report.chemistry||50)+' chemistry</b></div>'+
-  '<div class="data-row"><span>Pickup streetball</span><b>'+(report.pickupGames||0)+' runs ('+(report.pickupWins||0)+'W–'+(report.pickupLosses||0)+'L · '+(report.pickupPoints||0)+' PTS)</b></div>'+
-  '</article>'+
-  '<article class="data-card"><h3>ACADEMICS, SOCIAL &amp; DEVELOPMENT</h3>'+
-  '<div class="data-row"><span>Grade level</span><b>'+escape(report.gradeLevel||"Sophomore · Grade 10")+'</b></div>'+
-  '<div class="data-row"><span>Attendance &amp; standing</span><b>'+report.attendance+' classes · '+(report.eligible!==false?"Eligible":"At risk")+'</b></div>'+
-  '<div class="data-row"><span>Grades (Math / Eng / Sci)</span><b>'+report.grades.math+' / '+report.grades.english+' / '+report.grades.science+'</b></div>'+
-  '<div class="data-row"><span>Player overall &amp; workouts</span><b>'+report.overall+' OVR ('+escape((report.archetype||G.player.archetype).toUpperCase())+') · '+(report.trainingSessions||0)+' workouts / '+(report.practiceSessions||0)+' practices</b></div>'+
-  '<div class="data-row"><span>Circle &amp; close bonds</span><b>'+(report.circleCount||0)+' met · '+(report.closeCount||0)+' close</b></div>'+
-  '<div class="data-row"><span>Fame / Reputation / Legacy</span><b>'+(report.fame||0)+' / '+(report.reputation||0)+' / '+(report.legacy||0)+'</b></div>'+
-  '<div class="data-row"><span>Next stage outlook (Arc 2)</span><b>'+escape(report.outlook||"Ready for Junior Year offseason.")+'</b></div>'+
-  '</article>'+
-  ((report.majorEvents&&report.majorEvents.length)?'<article class="data-card"><h3>MAJOR MOMENTS LOGGED</h3>'+report.majorEvents.map(ev=>'<div class="data-row"><span>MILESTONE</span><b>'+escape(ev)+'</b></div>').join("")+'</article>':"")
- ):"";
- let milestonePct=prog[1]?Math.round(prog[0]/prog[1]*100):100;
- return '<article class="story-quest-hero"><div class="quest-kicker">'+ARC_NAME+'</div><div class="quest-stage">'+(done?"SOPHOMORE YEAR COMPLETE":"CHAPTER "+Math.min(stage+1,20)+" / 20")+'</div><h2>'+escape(done?"Arc 1 complete":q.title)+'</h2><p>'+escape(done?"You completed sophomore year at Westbridge Preparatory Academy. Arc 1 is saved as a completed chapter; your history and progression remain intact for a future Arc 2 continuation.":q.description)+'</p><div class="quest-progress"><i style="width:'+Math.round(stage/20*100)+'%"></i></div><div class="quest-progress-label"><span>'+(done?"ARC COMPLETE":"STORY PROGRESS")+'</span><b>'+stage+' / 20</b></div><div class="quest-objective"><small>'+(done?"FINAL STATUS":"CURRENT OBJECTIVE · "+milestonePct+"% READY")+'</small><p>'+escape(done?"Sophomore year complete. Review your full report below.":q.objective)+'</p>'+(done?"":'<p class="empty-note">'+escape(prog[2])+'</p>')+'</div><div class="quest-route"><small>HOME COUNTRY</small><b>'+escape(G.player.country)+'</b></div><div class="quest-route"><small>DESTINATION</small><b>WESTBRIDGE PREPARATORY ACADEMY · USA</b></div><div class="quest-route"><small>SCHOOL YEAR</small><b>'+arcDays()+' DAYS ELAPSED · '+escape(dateLabel())+'</b></div></article>'+yearCard+'<article class="data-card"><h3>DECISIONS THAT SHAPED YOUR YEAR</h3>'+(decisions.length?decisions.map(([k,v])=>'<div class="data-row"><span>'+escape(k.replace(/-/g," "))+'</span><b>'+escape(v)+'</b></div>').join(""):'<p class="empty-note">Your decisions will appear here.</p>')+'</article>';
-}
-function playArcScene(stage){
- let e=ARC_SCENES[stage];if(!e||G.story.seen?.includes("arc_"+stage))return;
- let textValue=e.text.replaceAll("PLAYER_COUNTRY",G.player.country||"your home country").replaceAll("PLAYER_HOMETOWN",G.player.hometown||G.player.country||"your hometown").replaceAll("PLAYER_CONTEXT",homeCountryContext()).replaceAll("PLAYER_NAME",G.player.name);
- if(stage===1){let finalResult=G.history.find(x=>/National tournament final:/.test(x.event||""));if(finalResult&&/: win /.test(finalResult.event))textValue=textValue.replace("Maybe you helped your team lift the trophy; maybe the result hurt.","Your team won the national final. Enjoy the moment, but understand that the next level will demand even more.");else if(finalResult&&/: loss /.test(finalResult.event))textValue=textValue.replace("Maybe you helped your team lift the trophy; maybe the result hurt.","The final did not go your way. The loss hurts, but your individual performance still earned a conversation.");}
- let sceneSub=e.sub,prior=G.flags?.arcChoices||{};
- const sceneBeats=[...(e.beats||[])];
- if(stage===2&&prior[1]==="due-diligence")sceneBeats.unshift(["WESTBRIDGE RECRUITMENT DIRECTOR","You asked for academic and financial details up front, so we attached our full boarding syllabus and cost breakdown."]);
- if(stage===2&&prior[1]==="trusted-advice")sceneBeats.unshift(["TOURNAMENT COACH","I spoke with the Westbridge director directly. They appreciate that you do not rush decisions."]);
- if(stage===5&&prior[2]==="family-meeting")sceneBeats.unshift(["RESIDENT LIFE STAFF","We already have the notes from your family meeting on file. Your emergency contacts and study support are set."]);
- if(stage===7&&prior[5]==="basketball-first")sceneBeats.unshift(["HEAD COACH","I heard you came straight to the arena after drop-off. Energy is good — now let's see your habits when it gets structured."]);
- if(stage===7&&prior[5]==="call-home")sceneBeats.unshift(["HEAD COACH","Taking care of family first shows maturity. Now give us that same focus between the lines."]);
- if(stage===12&&prior[10]==="bigger-role")sceneBeats.unshift(["TEAMMATE","Look, you told the staff you wanted a bigger offensive role. If you call for the ball, we expect you to deliver for the team too."]);
- if(stage===16&&prior[12]==="unifier")sceneBeats.unshift(["TEAM CAPTAIN","You kept the locker room steady when things got tense midseason. Remember that now."]);
- if(stage===19){const r=buildArc1Report();sceneBeats.unshift(["YEAR-END SUMMARY · WESTBRIDGE","Record: "+r.wins+"W–"+r.losses+"L ("+r.games+" GP) · "+r.ppg+" PPG · "+r.attendance+" school days ("+(r.eligible?"Eligible":"Needs summer study")+") · Coach trust "+r.coachTrust+" · Role: "+r.role+"."]);}
- if(isUSHomeCountry()){textValue=textValue.replaceAll("international recruitment process","domestic recruitment process").replaceAll("international student starting over","new student starting over").replaceAll("The flight is long.","The journey across the country is long.");if(stage===4)sceneSub="CHAPTER 4 · A NEW STATE";if(stage===5)sceneSub="CHAPTER 5 · ARRIVAL AT WESTBRIDGE";}
- const pages=[];
- textValue.split(/\n\s*\n/).filter(Boolean).forEach(paragraph=>{const sentences=paragraph.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[paragraph];for(let i=0;i<sentences.length;i+=2)pages.push({kind:"narration",html:"<p>"+escape(sentences.slice(i,i+2).join(" ").trim())+"</p>"})});
- sceneBeats.forEach(([who,line])=>pages.push({kind:"dialogue",html:'<div class="story-dialogue"><b>'+escape(who)+'</b><p>'+escape(line)+'</p></div>'}));
- pages.push({kind:"decision",html:'<div class="story-choice-heading">YOUR DECISION <small>Your choice changes attributes, relationships and the way people remember this year.</small></div><div class="choice-list">'+e.choices.map((o,i)=>'<button class="choice-btn story-choice" data-arc-choice="'+i+'"><div>'+escape(o[0])+'<small>'+escape(o[1])+'</small></div></button>').join("")+'</div>'});
- let pageIndex=0;
- function renderStoryPage(){
-  const page=pages[pageIndex],last=pageIndex===pages.length-1;
-  const body='<article class="light-novel-page"><div class="novel-page-meta"><span>CHAPTER '+(stage+1)+'</span><b>PAGE '+(pageIndex+1)+' / '+pages.length+'</b></div><div class="novel-page-content '+(page.kind==="dialogue"?"novel-dialogue-page":"")+'">'+page.html+'</div><div class="novel-page-progress"><i style="width:'+((pageIndex+1)/pages.length*100)+'%"></i></div></article><div class="novel-navigation">'+(pageIndex>0?'<button class="small-btn" id="story-back">BACK</button>':'<span></span>')+(last?'<span class="novel-finish-label">MAKE YOUR CHOICE</span>':'<button class="small-btn primary" id="story-next">CONTINUE →</button>')+'</div>';
-  modal(e.title,body,sceneSub);bindArcChoices();const next=$("story-next"),back=$("story-back");
-  if(next)next.onclick=()=>{pageIndex=Math.min(pages.length-1,pageIndex+1);renderStoryPage()};
-  if(back)back.onclick=()=>{pageIndex=Math.max(0,pageIndex-1);renderStoryPage()};
- }
- renderStoryPage();
- function bindArcChoices(){document.querySelectorAll("[data-arc-choice]").forEach(b=>b.onclick=()=>{let choice=e.choices[+b.dataset.arcChoice];if(!choice)return;delta(choice[2]||{});G.story.seen=G.story.seen||[];G.story.seen.push("arc_"+stage);G.story.completed=G.story.completed||[];G.story.completed.push("arc_"+stage);G.story.decisions=G.story.decisions||{};G.story.decisions["chapter-"+(stage+1)]=choice[0];G.story.lastDecision=choice[3]||"";if(stage===7){let avg=["shooting","finishing","passing","defense","flair"].reduce((n,k)=>n+G.stats[k],0)/5,sizeFit=G.player.position==="C"?(G.player.height>=203):(G.player.position==="PG"?(G.player.height<=198):(G.player.height>=185)),evaluationScore=avg+(sizeFit?2:0);G.career.role=G.career.coachTrust>=8&&evaluationScore>=65?"Rotation candidate":G.career.coachTrust>=4?"Developmental rotation":"Developmental player";}G.story.stage=stage+1;G.flags.arcChoices=G.flags.arcChoices||{};G.flags.arcChoices[stage]=choice[3];G.history.unshift({date:dateLabel(),event:ARC_NAME+" · "+e.title+": "+choice[0]+"."});G.messages.unshift({from:ARC_NAME,text:"Your decision — "+choice[0]+" — is now part of your sophomore-year story.",date:dateLabel()});if(stage===0){meetCharacter("mom","She is in the stands at your national grand final.");meetCharacter("bestfriend","You have known each other since before the scouts arrived.");}if(stage===2){G.flags.recruitmentPath="us-prep-school";G.career.path=isUSHomeCountry()?"US prep-school domestic":"US prep-school international";}if(stage===5){G.flags.usPrepWorld=true;G.flags.arcMatchMode="prep-season";G.career.team="Westbridge Preparatory Academy";G.career.role="New recruit · evaluation pending";G.school.gradeLevel="Sophomore · Grade 10";applyArcWorld();G.place="home";G.visited={home:true};G.calendar.month=8;G.calendar.day=1;G.calendar.minutes=480;G.flags.arcStartDate=G.calendar.year+"-"+String(G.calendar.month+1).padStart(2,"0")+"-"+String(G.calendar.day).padStart(2,"0");refreshDailySchedule();G.messages.unshift({from:"WESTBRIDGE",text:"Your "+(isUSHomeCountry()?"student":"international student")+" arrival has been recorded. Your first semester begins now.",date:dateLabel()});}if(stage===6){NPC_ROLES.scout=["REGIONAL BASKETBALL SCOUT","PREP-SCHOOL RECRUITER"];NPC_ROLES.coach=["HEAD COACH","ASSISTANT COACH"];NPC_ROLES.athlete=["TEAMMATE","SCHOOL ATHLETE","BASKETBALL PROSPECT"];let coach=generateNPC("coach","gym");let id=generateNPC("athlete","gym");let roommate=generateNPC("roommate","home");let guide=generateNPC("guide","school");G.flags.roommateNPC=roommate;G.flags.studentGuideNPC=guide;G.flags.westbridgeCoach=coach;PLACES.gym.npc=coach;PLACES.home.npc=roommate;PLACES.school.npc=guide;}if(stage===10){let girl=generateNPC("girl","park");G.flags.firstCampusFriend=girl;let creator=generateNPC("creator","downtown");G.flags.campusCreator=creator;PLACES.park.npc=girl;PLACES.downtown.npc=creator;}if(stage===13){if(G.calendar.year===2026&&(G.calendar.month<11||(G.calendar.month===11&&G.calendar.day<20))){G.calendar.month=11;G.calendar.day=20;G.calendar.minutes=540;}refreshDailySchedule();updateNpcWorld();G.messages.unshift({from:"WESTBRIDGE ACADEMIC HALL",text:"Semester 1 has closed. Winter Break is underway (classes and practices paused until Jan 6).",date:dateLabel()});}if(stage===14){if(G.calendar.year<2027||(G.calendar.year===2027&&G.calendar.month===0&&G.calendar.day<6)){G.calendar.year=2027;G.calendar.month=0;G.calendar.day=6;G.calendar.minutes=480;}refreshDailySchedule();updateNpcWorld();G.messages.unshift({from:"WESTBRIDGE ACADEMIC HALL",text:"Second Semester has begun. Classes and team practices have resumed.",date:dateLabel()});}if(stage===15){let scout=generateNPC("scout","gym");G.flags.scoutNPC=scout;PLACES.gym.npc=scout;G.messages.unshift({from:"SCOUT NETWORK",text:PEOPLE[scout].name+" has attended a Westbridge game. This is an evaluation, not an offer.",date:dateLabel()});}if(stage===17){if(G.calendar.year<2027||(G.calendar.year===2027&&(G.calendar.month<4||(G.calendar.month===4&&G.calendar.day<18)))){G.calendar.year=2027;G.calendar.month=4;G.calendar.day=18;G.calendar.minutes=480;}refreshDailySchedule();updateNpcWorld();}if(stage===11||stage===12){G.flags.socialMoment="campus";}if(stage===19){if(G.calendar.year<2027||(G.calendar.year===2027&&(G.calendar.month<5||(G.calendar.month===5&&G.calendar.day<5)))){G.calendar.year=2027;G.calendar.month=5;G.calendar.day=5;G.calendar.minutes=600;}refreshDailySchedule();G.flags.arc1Complete=true;G.flags.sophomoreYearComplete=true;G.story.completedAt=dateLabel();G.life.legacy+=2;G.school.yearReport=buildArc1Report();G.messages.unshift({from:"SYSTEM",text:"ARC 1 COMPLETE · U.S. PREP INTERNATIONAL. Sophomore year at Westbridge is complete.",date:dateLabel()});closeModal();renderWorld();save();panel("story");toast("Arc 1 complete — Sophomore Year report saved.");return;}closeModal();renderWorld();save();evaluateMainStory()})}bindArcChoices();
-}
-function playMainStoryScene(key){const i=ARC_SCENES.findIndex(x=>x.title===key);if(i>=0)playArcScene(i);}
-function evaluateMainStory(){if(!G?.player||!G.story)return;if(!G.story.version||G.story.version<3){G.story={version:3,stage:Number(G.story.stage)||0,route:G.story.route||"undecided",trainingSessions:Number(G.story.trainingSessions)||0,practiceSessions:Number(G.story.practiceSessions)||0,completed:Array.isArray(G.story.completed)?G.story.completed:[],seen:Array.isArray(G.story.seen)?G.story.seen:[],decisions:G.story.decisions||{}};save()}let stage=G.story.stage||0;if(stage>=20)return;if(arcSceneAllowed(stage))playArcScene(stage)}
-function evaluateStoryEvents(){if(!G||!G.player)return;evaluateMainStory();}
-function act(a){let d=a[2];if(d.school&&G.flags.usPrepWorld){let schoolBreak=isSchoolBreak(),schoolHour=Math.floor(G.calendar.minutes/60);if(schoolBreak){toast("School is on break. Use the time to study, recover or spend time with people.");return}if(schoolHour<7||schoolHour>=15){toast("Classes run in the morning and early afternoon.");return}}if(d.practice){let day=dateObj().getDay(),minutes=G.calendar.minutes;if(isSchoolBreak()){toast("Team practice is paused during school break.");return}if(![1,3,5].includes(day)||minutes<930||minutes>=1170||G.place!=="gym"){toast("Team practice at "+PLACES.gym.name+" runs Monday, Wednesday and Friday between 15:30 and 19:30.");return}}if(d.openGym){let day=dateObj().getDay(),minutes=G.calendar.minutes;if(isSchoolBreak()){toast("Open gym is paused during school break.");return}if(day!==6||minutes<600||minutes>=840||G.place!=="community"){toast("Open gym at "+PLACES.community.name+" runs on Saturdays between 10:00 and 14:00.");return}}if(G.life.energy<4&&d.energy<0){toast("You're exhausted. Rest or eat first.");return}if(d.cash<0&&G.life.cash<Math.abs(d.cash)){toast("You do not have enough cash for that.");return}if(d.startMatch){if(d.matchMode)G.flags.nextMatchMode=d.matchMode;startMatch();return}if(d.phone){openPhone();return}if(d.meetNPC){let id=generateNPC(d.meetNPC,G.place);PLACES[G.place].npc=id;G.flags.placeNPCs=G.flags.placeNPCs||{};G.flags.placeNPCs[G.place]=id;addTime(d.time||15);G.history.unshift({date:dateLabel(),event:"You met "+PEOPLE[id].name+" at "+PLACES[G.place].name+"."});renderWorld();save();evaluateStoryEvents();return}if(d.party&&G.life.cash<10){toast("You need "+currencySymbol()+"10 for the night out.");return}if(d.party){G.flags.socialMoment="party";G.history.unshift({date:dateLabel(),event:"You went to a house party downtown. The night gave you a change of scene."});createPartyEncounter()}if(d.sleep){G.calendar.minutes=420;nextDay();G.calendar.minutes=420;G.history.unshift({date:dateLabel(),event:"You slept and began a new day."});renderWorld();save();evaluateStoryEvents();return}if(d.work&&age()<16){toast("You are not old enough for this shift.");return}if(d.practice){G.flags.practiceToday=true;markScheduledEvent("practice",G.calendar.minutes>1035?"late":"attended");if(G.story)G.story.practiceSessions=(G.story.practiceSessions||0)+1;}if(d.training&&G.story)G.story.trainingSessions=(G.story.trainingSessions||0)+1;if(d.openGym){G.flags.openGymToday=true;markScheduledEvent("open-gym",G.calendar.minutes>690?"late":"attended");}if(d.destination){addTime(d.time||0);travel(d.destination);return}if(d.person){bond(d.person,d.bond||1);if(d.person==="marcus")delta({coachTrust:2});let rest={...d};delete rest.person;delete rest.bond;delete rest.time;delta(rest);addTime(d.time||15);G.history.unshift({date:dateLabel(),event:"You spent time with "+PEOPLE[d.person].name+"."});renderWorld();save();evaluateStoryEvents();return}let changes={...d};["time","school","training","work","destination","grade","gradeDelta","practice","openGym","party"].forEach(k=>delete changes[k]);if(d.training){const target={shooting:"shooting",finishing:"finishing",playmaking:"flair",defense:"defense",conditioning:"fitness"}[d.training];if(target&&G.stats[target]>=75)changes[target]=Math.max(1,(changes[target]||0)-1);if(G.injury?.active){changes[target]=0;toast("You are injured. Training gains are blocked until you recover.");}else if(G.life.energy<25&&Math.random()<.12){G.injury={active:true,days:2,type:"muscle strain"};G.flags.minorInjury=true;G.messages.unshift({from:"HEALTH UPDATE",text:"A minor muscle strain has been flagged. Rest for two days and avoid hard training.",date:dateLabel()});toast("You picked up a strain. Recovery comes first.");}}delta(changes);if(d.grade){G.school.grades[d.grade]=clamp(G.school.grades[d.grade]+(d.gradeDelta||0));}if(d.school){if(!G.flags.schoolToday)G.school.attendance++;G.flags.schoolToday=true;markScheduledEvent("school",G.calendar.minutes>510?"late":"attended");if(!G.schedule.some(x=>x.name==="School classes"&&x.date===dateLabel()))G.schedule.push({time:"08:00",name:"School classes",location:PLACES.school.name,date:dateLabel()});}if(d.practice)G.history.unshift({date:dateLabel(),event:"You attended team practice. Coach trust and chemistry improved."});if(d.openGym)G.history.unshift({date:dateLabel(),event:"You joined the community open gym and got extra court time."});if(d.training)G.history.unshift({date:dateLabel(),event:"Training session: "+d.training+". Workload and recovery both matter."});if(d.work)G.history.unshift({date:dateLabel(),event:"You worked a shift and earned "+currencySymbol()+d.cash+". "});addTime(d.time||20);G.history.unshift({date:dateLabel(),event:a[0]+"."});G.history=G.history.slice(0,30);renderWorld();save();evaluateStoryEvents()}
-function openSettings(){modal("Game settings",'<div class="settings-grid"><div class="settings-row"><label for="setting-difficulty">MATCH DIFFICULTY</label><select id="setting-difficulty"><option value="easy">Relaxed</option><option value="standard">Standard</option><option value="hard">Challenging</option></select></div><div class="settings-row"><label for="setting-motion">REDUCE MOTION</label><input id="setting-motion" type="checkbox"></div><div class="settings-row"><label for="setting-music">BACKGROUND MUSIC</label><input id="setting-music" type="checkbox"></div><div class="settings-row"><label for="setting-sound">SOUND EFFECTS</label><input id="setting-sound" type="checkbox"></div><div class="settings-row volume-row"><label for="setting-volume">AUDIO VOLUME</label><input id="setting-volume" type="range" min="0" max="100" step="5"></div></div><p class="empty-note">Original instrumental music and sound effects are generated in your browser. On iPhone, tap once to start playback. Your settings are saved on this device.</p><div class="modal-actions"><button class="small-btn primary" id="settings-apply">APPLY SETTINGS</button></div>',"PREFERENCES");$("setting-difficulty").value=SETTINGS.difficulty;$("setting-motion").checked=!!SETTINGS.reducedMotion;$("setting-music").checked=SETTINGS.music!==false;$("setting-sound").checked=SETTINGS.sound!==false;$("setting-volume").value=Math.round((SETTINGS.volume??.35)*100);$("settings-apply").onclick=()=>{SETTINGS.difficulty=$("setting-difficulty").value;SETTINGS.reducedMotion=$("setting-motion").checked;SETTINGS.music=$("setting-music").checked;SETTINGS.sound=$("setting-sound").checked;SETTINGS.volume=+$("setting-volume").value/100;localStorage.setItem(SETTINGS_KEY,JSON.stringify(SETTINGS));document.body.classList.toggle("reduce-motion",SETTINGS.reducedMotion);if(SETTINGS.music)musicStart();else musicStop();syncMusicButton();closeModal();toast("Settings saved.")}}
-function openHelp(){modal("How to play",'<div class="help-section"><b>BUILD YOUR LIFE</b><p>Explore the district, travel between places and choose how to spend each day. The clock moves when you act. Energy, cash and time are limited.</p></div><div class="help-section"><b>DEVELOP YOUR PLAYER</b><p>Train different basketball attributes, but manage fatigue. Recovery matters. Your archetype is a starting point, not a permanent class.</p></div><div class="help-section"><b>MAKE THE RIGHT READ</b><p>Basketball is choice-based. On offense, attack, pass, use a screen or reset. On defense, contain, intercept, protect the paint or call a switch. Attributes and energy influence outcomes.</p></div><div class="help-section"><b>YOUR LIFE HAS CONSEQUENCES</b><p>School attendance and grades affect eligibility. Relationships, reputation, fame and legacy are separate. People have routines and may not be available at every hour.</p></div><div class="help-section"><b>PROTECT YOUR STORY</b><p>Use Save Files to keep up to five stories. Export a JSON backup regularly. Browser data can be cleared by your device or browser.</p></div>',"PLAYER GUIDE")}
-function modal(title,body,sub="THE LEGACY"){let root=$("modal-root"),inGame=!!G?.match;root.innerHTML='<div class="modal-backdrop" id="modal-backdrop"><section class="modal-card"><div class="modal-head"><div><p>'+sub+'</p><h2>'+title+'</h2></div><button class="close-btn" id="modal-close" '+(inGame?'disabled aria-label="Game in progress" title="The game must be completed"':'')+'>'+(inGame?"IN GAME":"✕")+'</button></div>'+body+'</section></div>';$("modal-close").onclick=()=>{if(!G?.match)closeModal()};$("modal-backdrop").onclick=e=>{if(e.target.id==="modal-backdrop"&&!G?.match)closeModal()}}
-function closeModal(force=false){if(G?.match&&!force)return;const root=$("modal-root"),backdrop=$("modal-backdrop");if(backdrop){backdrop.classList.add("modal-leaving");setTimeout(()=>{if(root.contains(backdrop))root.innerHTML=""},150)}else root.innerHTML=""}
-function deleteSaveSlot(slotId){if(!slots[slotId])return;const wasActive=activeId===slotId,inActiveGame=!$("game-screen").hidden;delete slots[slotId];if(wasActive){activeId=null;G=null;resetWorldRegistries()}persist();renderMenu();if(wasActive&&inActiveGame){closeModal(true);$("game-screen").hidden=true;$("creator-screen").hidden=true;$("menu-screen").hidden=false;toast("Active save deleted.");return}saveMenu();toast("Save file deleted.")}
-function renameSaveSlot(slotId,newName){if(!slots[slotId])return;const clean=String(newName||"").trim().slice(0,32);if(!clean){toast("Enter a valid save name.");return}slots[slotId].name=clean;persist();renderMenu();saveMenu();toast("Save renamed.")}
-function saveMenu(){let entries=Object.entries(slots).sort((a,b)=>b[1].updated-a[1].updated);let body='<div class="save-slots">'+(entries.length?entries.map(([id,s])=>'<div class="save-slot '+(id===activeId?"active":"")+'"><div><h3>'+escape(s.name||"Unnamed story")+'</h3><p>'+escape(s.data.player.country)+' · AGE '+(s.data.life.age||16)+'<br>'+new Date(s.updated).toLocaleString()+(id===activeId?" · CURRENT SESSION":"")+'</p></div><div class="slot-actions"><button class="small-btn primary" data-load="'+id+'">LOAD</button><button class="small-btn" data-rename="'+id+'">RENAME</button><button class="small-btn danger" data-delete="'+id+'">DELETE</button></div></div>').join(""):'<div class="empty-slot">No save files yet. Create a player and begin your story.</div>')+'</div><div class="modal-actions">'+(G&&activeId?'<button class="small-btn primary" id="save-now">SAVE CURRENT STORY</button>':'<button class="small-btn primary" id="save-now" disabled style="opacity:.45">SAVE CURRENT STORY</button>')+'<button class="small-btn" id="export-save">EXPORT BACKUP</button><label class="small-btn" for="import-save" style="cursor:pointer">IMPORT BACKUP</label><input id="import-save" type="file" accept="application/json,.json" hidden><button class="small-btn" id="save-close">CLOSE</button></div>';modal("Your save files",body,"STORY MANAGEMENT");$("save-now").onclick=()=>{if(!G||!activeId){toast("Start or load a story first.");return}save(true);saveMenu()};$("save-close").onclick=closeModal;$("export-save").onclick=exportBackup;$("import-save").onchange=importBackup;document.querySelectorAll("[data-load]").forEach(b=>b.onclick=()=>load(b.dataset.load));document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>{const id=b.dataset.delete,slot=slots[id];if(!slot)return;modal("Delete save file?",'<p class="lead">Delete <b>'+escape(slot.name||"Unnamed story")+'</b> permanently? This cannot be undone.</p><div class="modal-actions"><button class="small-btn" id="delete-cancel">CANCEL</button><button class="small-btn danger" id="delete-confirm">DELETE PERMANENTLY</button></div>',"CONFIRM DELETE");$("delete-cancel").onclick=saveMenu;$("delete-confirm").onclick=()=>deleteSaveSlot(id)});document.querySelectorAll("[data-rename]").forEach(b=>b.onclick=()=>{const id=b.dataset.rename,slot=slots[id];if(!slot)return;modal("Rename save file",'<form id="rename-form" class="creator-form" style="margin-top:0"><label>SAVE NAME<input id="rename-input" maxlength="32" value="'+escape(slot.name||"")+'" required></label><div class="modal-actions"><button class="small-btn" type="button" id="rename-cancel">CANCEL</button><button class="small-btn primary" type="submit">SAVE NAME</button></div></form>',"RENAME STORY");$("rename-cancel").onclick=saveMenu;$("rename-form").onsubmit=e=>{e.preventDefault();renameSaveSlot(id,$("rename-input").value)}})}
-function exportBackup(){if(!G){toast("Load a story first.");return}const blob=new Blob([JSON.stringify({format:"the-legacy-save-v2",data:G},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="the-legacy-"+G.player.name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+".json";a.click();URL.revokeObjectURL(url);toast("Save backup exported.")}function importBackup(e){const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const parsed=JSON.parse(reader.result),raw=parsed.data||parsed;if(!raw.player||!raw.stats||!raw.calendar)throw new Error("Invalid save");if(Object.keys(slots).length>=5){toast("Delete a save slot before importing.");return}const data=migrateSave(raw),id="import-"+Date.now();slots[id]={name:data.player.name||"Imported story",updated:Date.now(),data};persist();saveMenu();renderMenu();toast("Backup imported. Load it from the save list.")}catch(err){toast("That file is not a valid Legacy save.")}};reader.readAsText(file);e.target.value=""}
-function load(id){if(!slots[id])return;if(G?.match?.clockTimer)clearInterval(G.match.clockTimer);gameAudioStop();activeId=id;resetWorldRegistries();G=migrateSave(slots[id].data);slots[id].data=copy(G);if(G.flags.usPrepWorld)applyArcWorld();else setupHomeCountryWorld();restoreGeneratedNPCs();restoreArcCharacters();ensureNpcWorld();updateNpcWorld();if(!G.schedule.some(x=>x.date===dateLabel()&&x.id)){let priorEvents=G.flags.firedEvents||{};refreshDailySchedule();G.flags.firedEvents=priorEvents}persist();closeModal(true);showGame();toast("Welcome back, "+G.player.name+".");evaluateStoryEvents()}
-function renderMenu(){let es=Object.entries(slots).sort((a,b)=>b[1].updated-a[1].updated);$("menu-continue").disabled=!es.length;$("menu-continue").style.opacity=es.length?1:.4;$("menu-save-summary").textContent=es.length?es.slice(0,2).map(([id,s])=>s.name+" · "+new Date(s.updated).toLocaleDateString()).join(" / "):"NO SAVED LIVES YET · START YOUR STORY";syncMusicButton()}
-function newStart(){if(Object.keys(slots).length>=5){toast("Five save files max. Delete one first.");saveMenu();return}$("menu-screen").hidden=true;$("creator-screen").hidden=false}
-function newGame(player){if(G?.match?.clockTimer)clearInterval(G.match.clockTimer);gameAudioStop();resetWorldRegistries();G=copy(BASE);G.player=copy(player);G.player.position=G.player.position||"SF";G.player.height=Number(G.player.height)||196;G.player.weight=Number(G.player.weight)||80;G.player.wingspan=Number(G.player.wingspan)||196;G.worldId="home_country";G.story={version:3,stage:0,route:isUSHomeCountry()?"domestic":"international",practiceSessions:0,trainingSessions:0,completed:[],seen:[],decisions:{}};G.npcWorld={people:{},connections:{},invites:{},generated:[],lastDate:dateLabel()};G.life.age=age();setupHomeCountryWorld();G.flags.arcMatchMode="national-final";refreshDailySchedule();G.place="court";G.visited={court:true,home:true};G.history=[{date:dateLabel(),event:player.name+" reached the national grand final in "+player.country+". "+ARC_NAME+" begins."}];G.messages=[{from:"WELCOME",text:"Your home-country journey will lead into the U.S. prep-school international route. You begin as an unknown prospect; attention, minutes and opportunities must be earned.",date:dateLabel()}];Object.entries(ARCH[player.archetype]).forEach(([k,v])=>{if(k in G.stats)G.stats[k]=clamp(G.stats[k]+v)});activeId="save-"+Date.now();slots[activeId]={name:player.name,updated:Date.now(),data:copy(G)};persist();$("creator-screen").hidden=true;showGame();save();toast("Arc 1 begins.");evaluateStoryEvents()}
-function showGame(){ $("menu-screen").hidden=true;$("creator-screen").hidden=true;$("game-screen").hidden=false;panel("world");renderWorld()}
-function districtMapSvg(){const ids=Object.keys(PLACES),coords=[[130,150],[400,130],[670,150],[130,380],[400,370],[670,380],[130,600],[400,590],[670,600]],colors=["#a58a70","#879ba4","#677c84","#bd8759","#5b805c","#947264","#b19b7c","#ae895e","#7198a2"];const today=dateLabel();let shapes=ids.map((id,i)=>{let [x,y]=coords[i%coords.length],w=150,h=88,name=PLACES[id].name.toUpperCase();const hasEvent=(G.schedule||[]).some(ev=>ev.date===today&&ev.location===PLACES[id].name&&scheduledState(ev)==="upcoming");const npcHere=Object.keys(PEOPLE).some(pid=>!!(G.npcWorld?.people?.[pid]?.met||G.flags?.metNPC?.[pid])&&G.npcWorld?.people?.[pid]?.place===id);return '<g class="map-building '+(G.place===id?'is-current':'')+(hasEvent?' has-event':'')+'" data-map="'+id+'" role="button" tabindex="0"><rect x="'+(x-w/2-7)+'" y="'+(y-h/2-7)+'" width="'+(w+14)+'" height="'+(h+14)+'" rx="5" fill="#192b2b" stroke="'+(hasEvent?'#efa66c':'#d4c5a5')+'" stroke-width="'+(hasEvent?'3':'2')+'"/><rect x="'+(x-w/2)+'" y="'+(y-h/2)+'" width="'+w+'" height="'+h+'" fill="'+colors[i%colors.length]+'" stroke="#e0cba6" stroke-width="2"/><path d="M'+(x-w/2+10)+' '+(y-h/2+15)+'H'+(x+w/2-10)+'" stroke="#ffffff55" stroke-width="3"/>'+Array.from({length:4},(_,j)=>'<rect x="'+(x-w/2+15+j*32)+'" y="'+(y-h/2+30)+'" width="17" height="15" fill="#d9e3d6" opacity=".8"/>').join("")+'<text x="'+x+'" y="'+(y+h/2+20)+'" text-anchor="middle">'+escape(name.length>24?name.slice(0,22)+"…":name)+'</text>'+(G.place===id?'<circle cx="'+(x+w/2-5)+'" cy="'+(y-h/2+5)+'" r="10" class="map-you-dot"/>':'')+(hasEvent?'<circle cx="'+(x-w/2+8)+'" cy="'+(y-h/2+5)+'" r="7" class="map-event-dot"/>':'')+(npcHere?'<circle cx="'+(x-w/2+26)+'" cy="'+(y-h/2+5)+'" r="6" class="map-npc-dot"/>':'')+'</g>'}).join("");return '<div class="district-map-wrap"><div class="district-map-key"><span>● YOU · <em class="map-key-event">● EVENT</em> · <em class="map-key-npc">● NPC</em></span><span>Tap a building to preview travel</span></div><svg class="district-map-art" viewBox="0 0 800 720" role="img" aria-label="Illustrated campus and town map"><rect width="800" height="720" rx="16" fill="#344b42"/><path class="map-road" d="M0 265H800M0 505H800M265 0V720M535 0V720" /><path class="map-road-mark" d="M0 265H800M0 505H800M265 0V720M535 0V720"/><path d="M285 285Q400 260 515 285L515 485Q400 515 285 485Z" fill="#5b805c" opacity=".55"/><text class="map-street" x="25" y="35">'+escape(G.flags.usPrepWorld?"WESTBRIDGE CAMPUS":"HOME COUNTRY")+'</text>'+shapes+'</svg></div>'}
-function requestTravel(id){if(!id||id===G.place)return;let cost={home:0,school:20,gym:15,court:15,park:20,downtown:25,community:15,market:15,waterfront:25}[id]||15;let destination=PLACES[id];modal("Travel to "+destination.name,'<div class="travel-confirm-card"><div class="travel-confirm-icon">↗</div><p>You are currently at <b>'+escape(PLACES[G.place]?.name||"Unknown")+'</b>.</p><div class="travel-time-display"><small>TIME THAT WILL PASS</small><strong>'+cost+' MINUTES</strong></div><p class="empty-note">The clock will move from '+clock()+' to '+formatClockPreview(G.calendar.minutes+cost)+'. Scheduled events may be affected.</p><div class="modal-actions"><button class="small-btn" id="travel-cancel">CANCEL</button><button class="small-btn primary" id="travel-confirm">YES, TRAVEL</button></div></div>',"CONFIRM JOURNEY");$("travel-cancel").onclick=closeModal;$("travel-confirm").onclick=()=>{closeModal();travel(id)}}function formatClockPreview(minutes){let n=minutes%1440;return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0")}function openMap(){modal(G.flags.usPrepWorld?"Westbridge Campus & Town":"Home Country District",districtMapSvg()+'<p class="empty-note">Tap once to inspect the journey and its time cost. Confirm on the next screen to travel.</p>',"WORLD MAP");document.querySelectorAll("[data-map]").forEach(b=>{const go=()=>requestTravel(b.dataset.map);b.addEventListener("click",go);b.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}})})}
-function openCalendar(){let d=dateObj(),first=new Date(d.getFullYear(),d.getMonth(),1).getDay(),count=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),cells=["SUN","MON","TUE","WED","THU","FRI","SAT"].map(x=>'<div class="cal-cell week">'+x+'</div>');for(let i=0;i<first;i++)cells.push('<div class="cal-cell"></div>');for(let n=1;n<=count;n++)cells.push('<div class="cal-cell '+(n===d.getDate()?"today":"")+'">'+n+(n===d.getDate()?" · NOW":"")+'</div>');modal("Your calendar",'<div class="data-card"><h3>'+MONTHS[d.getMonth()]+" "+d.getFullYear()+'</h3><div class="calendar-large">'+cells.join("")+'</div></div><p class="empty-note">Current time: '+clock()+'. Activities, travel, school, games and rest move the clock forward.</p>',"TIME & PLANNING")}
-function canCallContact(id){return ["mom","bestfriend","closefriend"].includes(id)||(G.relationships[id]||0)>=8}
-function openPhone(){soundEffect('message');let known=Object.entries(PEOPLE).filter(([id])=>!!(G.npcWorld?.people?.[id]?.met||G.flags.metNPC?.[id]||G.memories[id]?.length));let contacts=known.map(([id,p])=>{let level=G.relationships[id]||0,callable=canCallContact(id);return '<div class="phone-message contact-row"><b>'+escape(p.name)+'</b><p>'+escape(p.role)+' · relationship '+level+'</p>'+(callable?'<button class="small-btn" data-call="'+id+'">CALL</button>':'<small>Phone number unlocks at relationship 8</small>')+'<button class="small-btn" data-message="'+id+'">MESSAGE</button><button class="small-btn" data-profile="'+id+'">PROFILE</button></div>'}).join("");let feed=(G.social?.feed||[]).map(p=>'<div class="phone-message"><b>@you · '+escape(p.type)+'</b><p>'+escape(p.caption)+'</p><small>'+escape(p.place)+' · '+escape(p.date)+'</small></div>').join("");let publicFeed=(G.social?.publicFeed||[]).map(p=>'<div class="phone-message npc-social-post"><b>'+escape(p.handle||("@"+p.author))+" · "+escape((p.tone||"post").toUpperCase())+'</b><p>'+escape(p.text)+'</p><small>'+escape(p.context||"LEGACY SOCIAL")+" · "+escape(p.date)+'</small></div>').join("");let rumourBanner=(G.flags.activeRumour&&!G.flags.activeRumour.resolved)?'<div class="phone-message"><b>CAMPUS RUMOUR CIRCULATING</b><p>A post from campus is spinning your name. You can address it in Legacy Social or talk it out.</p><button class="small-btn primary" id="rumour-respond-btn">RESPOND ON SOCIAL</button></div>':"";let body='<div class="phone-message"><b>CONTACTS</b><p>People you have actually met. Family and close friends from home are always reachable; campus numbers unlock as trust grows.</p></div>'+(contacts||'<div class="empty-slot">Your contacts are empty. Story events and real conversations will introduce people.</div>')+rumourBanner+'<div class="phone-message"><b>LEGACY SOCIAL</b><p>'+G.life.fame+' fame · '+G.life.reputation+' reputation · '+(G.social?.followers||0)+' followers.</p><p>'+(G.social?.posts||0)+' posts shared.</p><button class="small-btn primary" id="social-post">CREATE A POST</button></div><div class="phone-message"><b>YOUR POSTS</b>'+(feed||'<p class="empty-slot">No posts yet. Your story will fill this feed.</p>')+'</div><div class="phone-message"><b>PUBLIC FEED · PEOPLE TALK</b>'+(publicFeed||'<p class="empty-slot">People you meet will sometimes post about you, praise you, criticize you or chase attention.</p>')+'</div><div class="phone-message"><b>MESSAGES</b></div>'+(G.messages.length?G.messages.slice(0,12).map(m=>'<div class="phone-message"><b>'+escape(m.from)+'</b><p>'+escape(m.text)+'</p><small>'+escape(m.date||"RECENT")+'</small></div>').join(""):'<div class="empty-slot">No messages yet.</div>')+'<div class="phone-message"><b>WELLBEING</b><p>'+(G.injury?.active?"Injury: "+G.injury.type+" · "+G.injury.days+" day(s) recovery left.":"No active injury.")+'</p></div>';modal("Your phone",body,"CONTACTS · LEGACY SOCIAL");let post=$("social-post");if(post)post.onclick=openSocialComposer;let rBtn=$("rumour-respond-btn");if(rBtn)rBtn.onclick=openSocialComposer;document.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>callContact(b.dataset.call));document.querySelectorAll("[data-message]").forEach(b=>b.onclick=()=>messageContact(b.dataset.message));document.querySelectorAll("[data-profile]").forEach(b=>b.onclick=()=>openSocialProfile(b.dataset.profile))}
-function callContact(id){if(!canCallContact(id)){toast("You do not have their number yet.");return}let p=PEOPLE[id],abroad=!!G.flags.usPrepWorld;let summary=id==="mom"&&abroad?"You called Mum back in "+(G.player.hometown||G.player.country)+". She asked about dorm food, your grades and how you're adjusting at Westbridge.":id==="bestfriend"&&abroad?"You called Darius back home. He teased you about the Westbridge schedule and told you to keep proving you belong.":id==="closefriend"&&abroad?"You called Amara. Talking to someone from home took some pressure off the week.":"You called "+p.name+". You caught up about life, basketball and what has been happening lately.";G.messages.unshift({from:"CALL · "+p.name,text:summary,date:dateLabel()});rememberConversation(id,"You called and caught up by phone.");bond(id,1);addTime(8);save();openPhone();toast("Call connected.")}
-function messageContact(id){let p=PEOPLE[id],abroad=!!G.flags.usPrepWorld,options=["Ask how their day is going","Talk about basketball","Check in and see what is happening"];let replies=id==="mom"&&abroad?["I'm glad you checked in. Remember to eat properly and get rest between classes.","Just don't let basketball make you forget your schoolwork.","Everything here at home is steady. We're proud of how hard you're working."]:id==="bestfriend"&&abroad?["All good out here, bro. How are the dorms treating you?","Tell those American guards not to sleep on players from "+(G.player.country||"home")+".","Glad you checked in. Don't vanish on us now."]:["Hey, good to hear from you. How are you?","You know I'm always down to talk hoops.","I'm good. Appreciate you checking in."];let body='<p class="lead">Message '+escape(p.name)+'. Choose what you want to say.</p><div class="choice-list">'+options.map((x,i)=>'<button class="choice-btn" data-msg-choice="'+i+'"><div>'+x+'</div></button>').join("")+'</div>';modal("New message",body,"DIRECT MESSAGE");document.querySelectorAll("[data-msg-choice]").forEach(b=>b.onclick=()=>{let i=+b.dataset.msgChoice,text=options[i];G.messages.unshift({from:"YOU → "+p.name,text:text+".",date:dateLabel()});G.messages.unshift({from:p.name,text:replies[i],date:dateLabel()});rememberConversation(id,"You exchanged messages: "+text+".");bond(id,1);save();openPhone()})}
-function openSocialProfile(id){let p=PEOPLE[id],state=G.npcWorld.people[id]||{},following=!!state.following;let body='<div class="phone-message"><b>'+escape(p.name)+' · '+escape(p.role)+'</b><p>Relationship '+(G.relationships[id]||0)+' · '+(following?"Following":"Not following")+'</p>'+(state.goal?'<p>Goal: '+escape(state.goal)+'</p>':'')+'<p>'+escape(state.bio||"A person you met along the way. Their story is still unfolding.")+'</p><button class="small-btn primary" id="follow-person">'+(following?"UNFOLLOW":"FOLLOW")+'</button></div><div class="phone-message"><b>RECENT MOMENTS</b><p>'+(G.memories[id]||[]).slice(0,3).map(m=>escape(m.text)).join("<br>")+'</p></div>';modal("@"+p.name.toLowerCase().replace(/[^a-z0-9]+/g,"_"),body,"LEGACY SOCIAL · PROFILE");$("follow-person").onclick=()=>{state.following=!state.following;G.social=G.social||{};G.social.following=G.social.following||[];if(state.following){G.social.following.push(id);G.social.followers=(G.social.followers||0)+1}else{G.social.following=G.social.following.filter(x=>x!==id);G.social.followers=Math.max(0,(G.social.followers||0)-1)}save();openSocialProfile(id)}}
-/* Pickup fallback keeps target:11 and cap:15; legacy RUN TO 11 · WIN BY 2 rules remain active in pickup mode. */
-// Legacy smoke-test compatibility: previous possession clock tick was m.elapsed+=2; formal matches run four 10-minute quarters.
-// Legacy smoke-test markers retained: live-court; live-player; play-attack; m.score>=m.target; "The clock pauses at each decision"; "DEFEND THIS POSSESSION".
-function careerDepthInfo(){
- if(!G?.player)return {unit:"Prospect",mpg:"—",eligible:true,overall:55};
- const overall=Math.round(["shooting","finishing","passing","defense","flair"].reduce((n,k)=>n+G.stats[k],0)/5);
- const eligible=isAcademicallyEligible();
- if(!G.flags.usPrepWorld)return {unit:"Home Team Starter",mpg:"28–34 MPG",eligible,overall};
- if(!eligible)return {unit:"Academically Ineligible · Bench",mpg:"0 MPG",eligible:false,overall};
- const trust=G.career.coachTrust||0;
- if(trust>=14&&overall>=66)return {unit:"Starter",mpg:"26–32 MPG",eligible:true,overall};
- if(trust>=8&&overall>=60)return {unit:"Sixth Man · Key Rotation",mpg:"18–24 MPG",eligible:true,overall};
- if(trust>=4)return {unit:"Bench Rotation",mpg:"10–16 MPG",eligible:true,overall};
- return {unit:"Developmental Prospect",mpg:"4–9 MPG",eligible:true,overall};
-}
-function isPickupOver(m){
- if(!m||m.formal)return false;
- return Math.max(m.score,m.opp)>=(m.target||11)&&Math.abs(m.score-m.opp)>=2;
-}
-function makeMatchRoster(m,size=5){
- const names=["Darius Cole","Andre Williams","Malik Johnson","Jordan Hayes","Tariq Mensah","Noah Bennett","Isaiah Brooks","Ethan Carter","Micah Davis","Luca Romano","Daniel Okafor","Kofi Mensah","Jaylen Price","Mateo Silva","Chris Walker","Amir Hassan","Elijah Reed","Samuel Costa","Marcus Hill","Theo Martin"];
- const positions=["PG","SG","SF","PF","C"],used=new Set([G.player.name]);
- const pickName=()=>{let pool=names.filter(n=>!used.has(n));let n=pool[Math.floor(Math.random()*pool.length)]||("Player "+(used.size+1));used.add(n);return n};
- const make=(team,index,isUser)=>({id:team+"-"+index,name:isUser?G.player.name:pickName(),position:isUser?(G.player.position||"SF"):positions[index%positions.length],pts:0,reb:0,ast:0,stl:0,blk:0,to:0,min:0,fgm:0,fga:0,isUser});
- m.homeRoster=Array.from({length:size},(_,i)=>make("home",i,i===0));
- m.awayRoster=Array.from({length:size},(_,i)=>make("away",i,false));
- m.homeRoster[0].position=G.player.position||"SF";
-}
-function matchBoxScore(m){
- const team=(title,roster)=>'<section class="box-team"><h3>'+title+'</h3><div class="box-scroll"><table class="box-table"><thead><tr><th>PLAYER</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th></tr></thead><tbody>'+roster.map(p=>'<tr class="'+(p.isUser?"box-user":"")+'"><td><b>'+escape(p.name)+'</b><small>'+p.position+'</small></td><td>'+p.pts+'</td><td>'+p.reb+'</td><td>'+p.ast+'</td><td>'+p.stl+'</td><td>'+p.blk+'</td><td>'+p.to+'</td></tr>').join("")+'</tbody></table></div></section>';
- return team("YOUR TEAM",m.homeRoster)+team("OPPONENTS",m.awayRoster);
-}
-function refreshMatchHud(){
- const m=G.match;if(!m)return;const put=(id,v)=>{let el=$(id);if(el)el.textContent=v};
- put("live-home-score",m.score);put("live-away-score",m.opp);
- if(m.formal){
-  put("live-clock",formatMatchTime(600-(m.elapsed%600)));
-  put("live-period","Q"+(Math.min(4,Math.floor(m.elapsed/600)+1)));
- }else{
-  const deuce=m.score>=10&&m.opp>=10;
-  put("live-clock",deuce?"WIN BY 2":"TO 11");
-  put("live-period",deuce?"DEUCE · PLAY ON":"POSSESSION "+m.pos);
- }
- put("live-momentum",m.momentum>=.65?"YOUR TEAM HAS MOMENTUM":m.momentum<=-.65?"OPPONENTS HAVE MOMENTUM":"GAME IN BALANCE");
- const feed=$("play-by-play-feed");if(feed)feed.innerHTML=matchFeedHtml(m);
- const box=$("box-score-content");if(box&&!box.hidden)box.innerHTML=matchBoxScore(m);
- const matchup=$("matchup-content");if(matchup&&!matchup.hidden)matchup.innerHTML=matchupHtml(m);
- const physical=$("match-physical-content");if(physical&&!physical.hidden)physical.innerHTML=matchPhysicalHtml();
- const condition=$("match-condition");if(condition)condition.innerHTML=matchConditionHtml();
-}
-function addMatchPlay(m,message){
- const stamp=m.formal?("Q"+Math.max(1,Math.min(4,Math.ceil((m.elapsed||1)/600)))+" · "+formatMatchTime(m.elapsed>0&&m.elapsed%600===0?0:600-(m.elapsed%600))):("PLAY "+m.pos+" · "+m.score+"-"+m.opp);
- m.playByPlay=m.playByPlay||[];m.playByPlay.unshift({stamp,message});m.playByPlay=m.playByPlay.slice(0,8);m.lastAction=message;
-}
-function simulatePossession(m,team){
- if(!m.formal)return;
- const home=team==="home",roster=home?m.homeRoster:m.awayRoster,defenders=home?m.awayRoster:m.homeRoster,n=roster.length;
- const attack=home?((G.stats.shooting+G.stats.finishing+G.stats.passing+G.stats.flair)/4):((m.opponentStats.shooting+m.opponentStats.finishing+m.opponentStats.passing)/3);
- const defence=home?m.opponentStats.defense:G.stats.defense;
- const shooter=roster[Math.floor(Math.random()*n)],helper=roster[Math.floor(Math.random()*n)],defender=defenders[Math.floor(Math.random()*defenders.length)];
- const momentum=(m.momentum||0)*(home?1:-1);
- if(Math.random()<.105){shooter.to++;if(home&&shooter.isUser)m.turnovers++;addMatchPlay(m,shooter.name+" loses control under pressure. Turnover.");return}
- const makeChance=clamp(.445+(attack-defence)*.004+momentum*.018,.27,.64);
- const three=Math.random()<.23,points=three?3:2;
- shooter.fga++;
- if(Math.random()<makeChance*(three?.78:1)){
-  shooter.fgm++;shooter.pts+=points;if(home)m.score+=points;else m.opp+=points;
-  let assist=helper!==shooter&&Math.random()<.66;
-  if(assist)helper.ast++;
-  if(home&&shooter.isUser)m.playerPoints+=points;
-  if(home&&assist&&helper.isUser)m.assists++;
-  addMatchPlay(m,shooter.name+(three?" knocks down a three. ":" finishes for two. ")+(assist?"Assist: "+helper.name+".":"Unassisted basket.")+" "+(home?"Your team":"Opponents")+" +"+points+".");
- }else{
-  const rebound=Math.random()<.76?defender:roster[Math.floor(Math.random()*n)];rebound.reb++;
-  addMatchPlay(m,shooter.name+(three?" misses from deep. ":" can't convert inside. ")+rebound.name+" secures the rebound.");
- }
- if(Math.random()<.035){defender.blk++;if(!home&&defender.isUser)m.stops++}
-}
-function showQuarterBreak(m,ended){
- if(!m.formal)return;
- const label=ended===2?"HALFTIME":"END OF QUARTER "+ended;
- const coach=m.arcMode==="prep-season"?(PEOPLE[G.flags.westbridgeCoach]?.name||"Westbridge Head Coach"):(m.arcMode==="national-final"?"Tournament Head Coach":(PEOPLE.marcus?.name||"Coach Marcus Reed"));
- const message=m.score>=m.opp?"Good work. Keep moving the ball and don't give them easy second chances.":"We've got work to do. Settle down, defend without fouling and take the good looks.";
- modal(label,'<div class="match-score"><div><span>YOUR TEAM</span><strong>'+m.score+'</strong></div><div><span>PERIOD</span><strong>'+(ended===2?"HALF TIME":"Q"+ended)+'</strong></div><div><span>OPPONENTS</span><strong>'+m.opp+'</strong></div></div><div class="quarter-break-coach"><small>'+escape(coach.toUpperCase())+' · '+(ended===2?"LOCKER ROOM":"SIDELINE")+'</small><p>'+escape(message)+'</p></div><h3 class="break-stats-heading">BOX SCORE SO FAR</h3>'+matchBoxScore(m)+'<div class="modal-actions"><button class="small-btn primary" id="quarter-continue">START '+(ended===2?"THIRD QUARTER":"QUARTER "+(ended+1))+'</button></div>',ended===2?"HALFTIME · 15-MINUTE BREAK":"QUARTER BREAK · RESET AND REFRESH");
- $("quarter-continue").onclick=()=>{closeModal(true);m.paused=false;resumeMatchClock()};
-}
-function simulateLiveSecond(m){
- if(!m.formal)return;
- m.elapsed++;
- if(m.elapsed>=2400){if(m.clockTimer)clearInterval(m.clockTimer);m.clockTimer=null;finishMatch();return}
- if(m.elapsed%600===0){
-  const ended=m.elapsed/600;if(m.clockTimer)clearInterval(m.clockTimer);m.clockTimer=null;m.paused=true;m.quarter=ended+1;
-  addMatchPlay(m,ended===2?"HALFTIME · Teams head to the locker room.":"END OF QUARTER "+ended+".");refreshMatchHud();showQuarterBreak(m,ended);return;
- }
- if(m.elapsed%34===0){simulatePossession(m,"home");simulatePossession(m,"away");G.life.energy=clamp(G.life.energy-.025);G.stats.stamina=clamp(G.stats.stamina-.018)}
- if(m.elapsed>=m.nextDecisionAt&&!m.paused){if(m.clockTimer)clearInterval(m.clockTimer);m.clockTimer=null;m.paused=true;m.quarter=Math.min(4,Math.floor(m.elapsed/600)+1);m.pos++;matchTurn();return}
- refreshMatchHud();
-}
-function advanceLiveToNextMoment(){
- const m=G.match;if(!m||!m.formal||m.paused)return;
- if(m.clockTimer){clearInterval(m.clockTimer);m.clockTimer=null}
- while(G.match===m&&!m.paused&&m.elapsed<2400)simulateLiveSecond(m);
-}
-function resumeMatchClock(){const m=G.match;if(!m||!m.formal||m.clockTimer||m.elapsed>=2400)return;m.paused=false;const skipBtn=$("match-skip-live");if(skipBtn)skipBtn.onclick=advanceLiveToNextMoment;m.clockTimer=setInterval(()=>{if(!G.match||m.paused)return;simulateLiveSecond(m)},45)}
-function startMatch(modeOverride){
- if(G.injury?.active){toast("You are recovering from "+G.injury.type+" ("+G.injury.days+"d left). Rest before playing.");return}
- if(G.life.energy<8){toast("You're too exhausted to play. Rest or eat first.");return}
- soundEffect("whistle");
- let arcMode=modeOverride||G.flags.nextMatchMode||G.flags.arcMatchMode||"pickup";
- delete G.flags.nextMatchMode;
- let formal=arcMode==="national-final"||arcMode==="prep-season";
- if(formal)G.flags.arcMatchMode=arcMode;
- G.match={pos:1,score:0,opp:0,target:formal?0:11,winBy:formal?0:2,playerPoints:0,assists:0,stops:0,turnovers:0,elapsed:0,nextDecisionAt:formal?150:0,arcMode,formal,quarter:formal?1:0,quarterPossessions:0,phase:"live",busy:false,paused:true,opponentStyle:"",lastAction:formal?"Tip-off. Both teams are settling into the game.":"Check ball. First to 11, win by 2.",playByPlay:[],timeouts:formal?2:0,opponentRating:Math.round((formal?55:52)+Math.random()*18),momentum:0,opponentStats:{shooting:0,finishing:0,passing:0,defense:0,physical:0}};
- const o=G.match.opponentStats;Object.keys(o).forEach(k=>o[k]=Math.max(45,Math.min(82,G.match.opponentRating+Math.round(Math.random()*14-7))));
- makeMatchRoster(G.match,formal?5:3);
- addMatchPlay(G.match,formal?("TIP-OFF · "+G.match.homeRoster[0].name+" takes the floor against "+G.match.awayRoster[0].name+"."):("CHECK BALL · 3v3 pickup run to 11 (win by 2). "+G.match.homeRoster[0].name+" vs "+G.match.awayRoster[0].name+"."));
- matchTurn();
-}
-function formatMatchTime(seconds){return String(Math.floor(Math.max(0,seconds)/60)).padStart(2,"0")+":"+String(Math.max(0,seconds)%60).padStart(2,"0")}
-function matchFeedHtml(m){
- return (m.playByPlay||[]).slice(0,7).map(p=>'<div class="play-event"><small>'+escape(p.stamp)+'</small><p>'+escape(p.message)+'</p></div>').join("")||'<p class="empty-note">Tip-off. Waiting for the first play...</p>';
-}
-function matchupHtml(m){
- const rows=[["SHOOTING",G.stats.shooting,m.opponentStats.shooting],["FINISHING",G.stats.finishing,m.opponentStats.finishing],["PLAYMAKING",G.stats.passing,m.opponentStats.passing],["DEFENCE",G.stats.defense,m.opponentStats.defense],["PHYSICAL",G.stats.fitness,m.opponentStats.physical]];
- return '<section class="match-extra-card"><h3>PLAYER VS OPPONENT</h3><div class="comparison-head"><span>ATTRIBUTE</span><b>YOU</b><b>OPP</b></div>'+rows.map(r=>'<div class="comparison-row"><span>'+r[0]+'</span><b>'+Math.round(r[1])+'</b><b>'+Math.round(r[2])+'</b></div>').join("")+'</section>';
-}
-function matchConditionHtml(){
- const e=Math.round(G.life.energy),st=Math.round(G.stats.stamina),fit=Math.round(G.stats.fitness);
- return '<div class="condition-grid"><div><small>ENERGY</small><b>'+e+'%</b></div><div><small>STAMINA</small><b>'+st+'</b></div><div><small>FITNESS</small><b>'+fit+'</b></div></div>';
-}
-function matchPhysicalHtml(){
- const readiness=Math.round((G.life.energy*.35+G.stats.stamina*.3+G.stats.fitness*.35));
- const injury=G.injury?.active?" · INJURY RISK / RECOVERY":"";
- const bar=(label,value)=>'<div class="physical-stat"><span>'+label+'</span><div><i style="width:'+Math.max(0,Math.min(100,value))+'%"></i></div><b>'+Math.round(value)+'</b></div>';
- return '<section class="match-extra-card"><h3>GAME-DAY PHYSICAL PROFILE</h3><div class="physical-measurements"><div><small>HEIGHT</small><b>'+G.player.height+' cm</b></div><div><small>WEIGHT</small><b>'+G.player.weight+' kg</b></div><div><small>WINGSPAN</small><b>'+G.player.wingspan+' cm</b></div></div>'+bar("ENERGY",G.life.energy)+bar("STAMINA",G.stats.stamina)+bar("FITNESS",G.stats.fitness)+'<div class="physical-readiness"><small>PHYSICAL READINESS</small><strong>'+readiness+'/100</strong><p>Current game readiness from energy, stamina and fitness.'+injury+'</p></div></section>';
-}
-function matchTurn(){
- const m=G.match;if(!m)return;m.paused=true;m.busy=false;
- if(!m.formal&&isPickupOver(m)){finishMatch();return}
- const offense=m.pos%2===1,actor=offense?m.homeRoster[0]:m.awayRoster[Math.floor(Math.random()*m.awayRoster.length)],marker=offense?m.awayRoster[Math.floor(Math.random()*m.awayRoster.length)]:m.homeRoster[0];
- const title=m.arcMode==="national-final"?"National tournament final":m.arcMode==="prep-season"?"Westbridge prep game":"Pickup run";
- const actions=offense?[
- ["Drive to the rim","Attack the lane and finish through contact.","drive"],
- [m.formal?"Shoot a three":"Step back for two (outside arc)","Take the open perimeter shot.", "three"],
- ["Pull up for mid-range","Create space and rise from mid-range.","midrange"],
- ["Pass to a teammate","Move the defence and create a teammate's shot.","pass"],
- ["Use a screen","Use a pick to create an advantage.","screen"]
- ]:[
- ["Stay in front","Contain the ball-handler and cut off the drive.","contain"],
- ["Contest the shot","Challenge the release without fouling.","contest"],
- ["Jump the passing lane","Go for the steal when you read the pass.","steal"],
- ["Protect the paint","Help at the rim and contest inside.","protect"],
- ["Switch the screen","Communicate and take the new matchup.","switch"]
- ];
- const actionMarkup=actions.map(a=>'<button class="choice-btn" data-match-action="'+a[2]+'"><div>'+escape(a[0])+'<small>'+escape(a[1])+'</small></div></button>').join("");
- const side=offense?actor.name+" has the ball. "+marker.name+" is guarding you.":actor.name+" is attacking. You are responsible for the matchup.";
- const deuce=!m.formal&&m.score>=10&&m.opp>=10;
- const clockLabel=m.formal?formatMatchTime(600-(m.elapsed%600)):(deuce?"WIN BY 2":"TO 11");
- const periodLabel=m.formal?("Q"+Math.min(4,Math.floor(m.elapsed/600)+1)):(deuce?"DEUCE · PLAY ON":"POSSESSION "+m.pos);
- const heading=m.formal?(title+" · Q"+Math.min(4,Math.floor(m.elapsed/600)+1)+" · "+(offense?"YOUR OFFENCE":"YOUR DEFENCE")):(title+" · "+(offense?"CHECK BALL · OFFENCE":"CHECK BALL · DEFENCE"));
- const sub=m.formal?"LIVE BASKETBALL · 4 × 10-MINUTE QUARTERS":"PICKUP STREETBALL · FIRST TO 11 · WIN BY 2";
- const hint=m.formal?"Four 10-minute quarters · 8 key decisions across the game. The clock runs between plays; the play-by-play names every scorer and key action.":"Pickup 3v3 · 1s inside, 2s outside · first to 11, win by 2. No clock, no quarters, no halftime.";
- modal(heading,
- '<div class="live-match-head"><div class="live-score"><small>YOUR TEAM</small><strong id="live-home-score">'+m.score+'</strong></div><div class="live-clock"><small>'+(m.formal?"GAME CLOCK":"PICKUP RULES")+'</small><strong id="live-clock">'+clockLabel+'</strong><span id="live-period">'+periodLabel+'</span></div><div class="live-score"><small>OPPONENTS</small><strong id="live-away-score">'+m.opp+'</strong></div></div>'+
- '<div class="live-momentum" id="live-momentum">GAME IN BALANCE</div>'+
- '<div class="matchup-compact"><div><small>YOUR PLAYER</small><b>'+escape(G.player.name)+'</b><span>OVR '+Math.round((G.stats.shooting+G.stats.finishing+G.stats.passing+G.stats.defense+G.stats.fitness)/5)+'</span></div><div class="matchup-vs">VS</div><div><small>OPPOSITION</small><b>'+escape(actor.name)+'</b><span>TEAM AVG '+m.opponentRating+'</span></div></div>'+
- '<div class="match-play-call"><small>ON THE FLOOR · '+(offense?"OFFENSIVE POSSESSION":"DEFENSIVE POSSESSION")+'</small><b>'+escape(side)+'</b></div>'+
- '<div class="match-feed-wrap"><div class="match-section-title">PLAY-BY-PLAY <span>LIVE</span></div><div id="play-by-play-feed">'+matchFeedHtml(m)+'</div></div>'+
- '<div class="match-condition" id="match-condition">'+matchConditionHtml()+'</div>'+
- '<div class="match-utility-row"><button class="small-btn" id="matchup-toggle">PLAYER VS OPPONENT STATS</button><button class="small-btn" id="box-score-toggle">BOX SCORE</button><button class="small-btn" id="match-physical-toggle">PHYSICAL CONDITION</button></div>'+
- '<div id="matchup-content" class="match-extra-panel" hidden>'+matchupHtml(m)+'</div><div id="box-score-content" class="box-score-content" hidden>'+matchBoxScore(m)+'</div><div id="match-physical-content" class="match-extra-panel" hidden>'+matchPhysicalHtml()+'</div>'+
- '<p class="match-read-label">'+(offense?"CHOOSE YOUR OFFENSIVE PLAY":"CHOOSE YOUR DEFENSIVE RESPONSE")+'</p><div id="match-options" class="choice-list">'+actionMarkup+'</div>'+
- '<p class="live-hint">'+hint+'</p>',
- sub);
- $("matchup-toggle").onclick=()=>{const p=$("matchup-content");p.hidden=!p.hidden;if(!p.hidden)p.innerHTML=matchupHtml(m)};
- $("box-score-toggle").onclick=()=>{const p=$("box-score-content");p.hidden=!p.hidden;if(!p.hidden)p.innerHTML=matchBoxScore(m)};
- $("match-physical-toggle").onclick=()=>{const p=$("match-physical-content");p.hidden=!p.hidden;if(!p.hidden)p.innerHTML=matchPhysicalHtml()};
- $("match-options").querySelectorAll("[data-match-action]").forEach(b=>b.onclick=()=>resolve(b.dataset.matchAction));
-}
-function resolve(type){
- const m=G.match;if(!m||m.busy||!m.paused)return;
- const offense=m.pos%2===1,s=G.stats,user=m.homeRoster[0],opponents=m.awayRoster;
- const opponent=opponents[Math.floor(Math.random()*opponents.length)],teammate=m.homeRoster[1+Math.floor(Math.random()*(m.homeRoster.length-1))];
- m.busy=true;let line="",success=false;
- const energyFactor=.82+(G.life.energy/100)*.18,fatigueFactor=.84+(s.stamina/100)*.16;
- const roll=(skill,opposition,base=.5,scale=.006)=>Math.random()<clamp(base+(skill-opposition)*scale,.12,.88);
- const twoVal=m.formal?2:1,threeVal=m.formal?3:2;
- if(offense){
-  if(type==="drive"){
-   const skill=(s.finishing*.65+s.flair*.2+s.fitness*.15)*energyFactor*fatigueFactor;
-   user.fga++;success=roll(skill,m.opponentStats.defense,.52,.0065);
-   if(success){user.fgm++;user.pts+=twoVal;m.score+=twoVal;m.playerPoints+=twoVal;m.momentum=Math.min(4,m.momentum+.6);line=user.name+" beats "+opponent.name+" off the dribble and finishes at the rim. +"+twoVal+(twoVal===1?" POINT.":" POINTS.")}
-   else{user.to++;m.turnovers++;m.momentum=Math.max(-4,m.momentum-.45);line=opponent.name+" cuts off "+user.name+"'s drive. Turnover."}
-  }else if(type==="three"||type==="midrange"){
-   const skill=(s.shooting*(type==="three"?.88:.68)+s.flair*(type==="three"?.12:.08)+s.confidence*(type==="midrange"?.24:0))*energyFactor*fatigueFactor;
-   const chance=type==="three"?.36:.47;user.fga++;success=roll(skill,m.opponentStats.defense,chance,.0055);
-   if(success){const pts=type==="three"?threeVal:twoVal;user.fgm++;user.pts+=pts;m.score+=pts;m.playerPoints+=pts;m.momentum=Math.min(4,m.momentum+.65);line=user.name+" rises for "+(type==="three"?(m.formal?"THREE":"the two-pointer from deep"):"the mid-range jumper")+" over "+opponent.name+". IT'S GOOD · +"+pts+".";}
-   else{const rebound=Math.random()<.72?opponent:teammate;rebound.reb++;m.momentum=Math.max(-4,m.momentum-.2);line=user.name+" misses "+(type==="three"?"from beyond the arc":"the pull-up")+". "+rebound.name+" grabs the rebound."}
-  }else if(type==="pass"||type==="screen"){
-   const skill=(type==="pass"?s.passing*.78+G.career.chemistry*.22:s.passing*.42+s.flair*.38+s.fitness*.2)*energyFactor;
-   success=roll(skill,m.opponentStats.defense,.72,.0045);
-   if(success){const shooter=teammate;shooter.fga++;const shot=roll((m.opponentStats.defense+G.stats.shooting)/2,m.opponentStats.defense,.50,.004);
-    if(shot){shooter.fgm++;shooter.pts+=twoVal;m.score+=twoVal;user.ast++;m.assists++;m.momentum=Math.min(4,m.momentum+.55);line=user.name+(type==="pass"?" threads a pass":" uses the screen and finds")+" "+shooter.name+". "+shooter.name+" scores +"+twoVal+". Assist: "+user.name+"."}
-    else{shooter.reb++;line=user.name+" creates a look for "+shooter.name+", but the shot rims out. "+shooter.name+" fights for the rebound."}
-   }else{user.to++;m.turnovers++;m.momentum=Math.max(-4,m.momentum-.5);line=opponent.name+" reads "+user.name+"'s "+(type==="pass"?"pass":"action")+" and forces a turnover."}
+    this._bindEvents();
+    this._startLoop();
+    this.showMenu();
   }
- }else{
-  const skill=(type==="contain"?s.defense*.58+s.fitness*.24+s.discipline*.18:type==="contest"?s.defense*.66+s.fitness*.16+s.confidence*.18:type==="steal"?s.defense*.48+s.flair*.28+s.confidence*.24:type==="protect"?s.defense*.68+s.fitness*.32:s.defense*.48+s.passing*.2+G.career.chemistry*.32)*energyFactor*fatigueFactor;
-  const opposition=(m.opponentStats.shooting+m.opponentStats.finishing)/2;
-  success=roll(skill,opposition,type==="steal"?.39:.53,.006);
-  if(success){
-   m.stops++;m.momentum=Math.min(4,m.momentum+.7);
-   if(type==="steal"){user.stl++;line=user.name+" jumps the lane and steals the ball from "+opponent.name+". STEAL."}
-   else if(type==="protect"){user.blk++;line=user.name+" rotates across and blocks "+opponent.name+"'s attempt at the rim. BLOCK."}
-   else line=user.name+(type==="contest"?" contests "+opponent.name+"'s release.":" shuts down "+opponent.name+"'s drive.")+" Defensive stop.";
-  }else{
-   m.momentum=Math.max(-4,m.momentum-.5);opponent.fga++;
-   const made=roll(opposition,skill,.46,.006);
-   if(made){const pts=Math.random()<.22?threeVal:twoVal;opponent.fgm++;opponent.pts+=pts;m.opp+=pts;line=opponent.name+" gets a step on "+user.name+" and scores "+pts+". Opponents +"+pts+"."}
-   else{user.reb++;line=opponent.name+" gets the shot away, but misses. "+user.name+" secures the defensive rebound."}
+
+  _startLoop() {
+    this.engine.onTick((dt, elapsed) => {
+      this.director.update(dt, elapsed);
+      for (const actor of this.sceneActors) {
+        updateCharacterAnimation(actor.rig, dt, elapsed);
+      }
+      if (this.activeEnv?.ambient) {
+        for (const amb of this.activeEnv.ambient) {
+          if (amb.walkRadius > 0) {
+            const offset = Math.sin(elapsed * amb.walkSpeed + amb.phase) * amb.walkRadius;
+            if (amb.walkAxis === "x") amb.rig.root.position.x = amb.baseX + offset;
+            else amb.rig.root.position.z = amb.baseZ + offset;
+            amb.rig.root.rotation.y = Math.cos(elapsed * amb.walkSpeed + amb.phase) >= 0 ? (amb.walkAxis === "x" ? Math.PI / 2 : 0) : (amb.walkAxis === "x" ? -Math.PI / 2 : Math.PI);
+          }
+          updateCharacterAnimation(amb.rig, dt, elapsed);
+        }
+      }
+      this.ballChoreo.update(dt, elapsed);
+    });
+    this.engine.start();
   }
- }
- G.life.energy=clamp(G.life.energy-(m.formal?.7:.45));s.stamina=clamp(s.stamina-(m.formal?.45:.3));
- addMatchPlay(m,line);m.busy=false;
- soundEffect(success?(offense?"swish":"cheer"):"bounce");refreshMatchHud();renderHud();
- if(!m.formal){
-  if(isPickupOver(m)){finishMatch();return}
-  m.pos++;matchTurn();return;
- }
- m.paused=false;m.nextDecisionAt+=300;
- const options=$("match-options");if(options){options.innerHTML='<p class="live-hint">PLAY RESOLVED · '+escape(line)+' The clock is running.</p><button class="small-btn primary match-skip-btn" id="match-skip-live">SIMULATE TO NEXT PLAY ⏭</button>';const skipBtn=$("match-skip-live");if(skipBtn)skipBtn.onclick=advanceLiveToNextMoment}
- setTimeout(()=>{if(G?.match&&G.match===m&&!m.paused)resumeMatchClock()},120);
-}
-function finishMatch(){
- let m=G.match;if(!m)return;if(m.clockTimer)clearInterval(m.clockTimer);m.clockTimer=null;
- let won=m.score>m.opp,lost=m.score<m.opp,draw=!won&&!lost;
- const formal=!!m.formal;
- if(formal){
-  G.career.games++;G.career.points=(G.career.points||0)+m.playerPoints;G.career.assists=(G.career.assists||0)+m.assists;G.career.stops=(G.career.stops||0)+m.stops;G.career.turnovers=(G.career.turnovers||0)+m.turnovers;
-  if(won)G.career.wins++;else if(lost)G.career.losses++;else G.career.draws=(G.career.draws||0)+1;
-  G.career.coachTrust=clamp(G.career.coachTrust+(won?3:draw?2:1));G.career.chemistry=clamp(G.career.chemistry+2);
-  G.life.reputation+=won?2:draw?1:0;G.life.fame+=won?1:0;G.stats.confidence=clamp(G.stats.confidence+(won?2:draw?1:0));
-  G.career.role=careerDepthInfo().unit;
- }else{
-  G.career.pickupGames=(G.career.pickupGames||0)+1;G.career.pickupPoints=(G.career.pickupPoints||0)+m.playerPoints;
-  if(won)G.career.pickupWins=(G.career.pickupWins||0)+1;else G.career.pickupLosses=(G.career.pickupLosses||0)+1;
-  G.life.reputation+=won?1:0;G.stats.confidence=clamp(G.stats.confidence+(won?2:0));if(won)delta({flair:1});
- }
- let result=won?"win":lost?"loss":"draw",label=m.arcMode==="national-final"?"National tournament final":m.arcMode==="prep-season"?"Westbridge prep game":"Pickup game";
- G.history.unshift({date:dateLabel(),event:label+": "+result+" "+m.score+"–"+m.opp+(formal?" in a 40-minute game (4 × 10-minute quarters).":" (first to 11, win by 2).")+ " Player line: "+m.playerPoints+" PTS · "+m.assists+" AST · "+m.stops+" STOPS · "+m.turnovers+" TO."});
- if(formal&&m.arcMode){let observers=(G.npcWorld?.generated||[]).filter(n=>n.id!==G.flags.scoutNPC||m.arcMode==="prep-season");if(observers.length){let observer=observers[Math.floor(Math.random()*observers.length)];npcPublicPost(observer.id,won?"praise":"criticism",label);}}
- G.match=null;gameAudioStop();soundEffect(won?"cheer":"whistle");
- addTime(formal?90:35);
- let headline=won?"A WIN ON THE COURT":lost?"A TOUGH LOSS":"HONOURS EVEN",description=formal?(won?"Your decisions helped your team build momentum and get it done.":lost?"The team fell short. Review the key moments and come back better.":"The game finished level."):(won?"You took the pickup run. People on the sidelines noticed your composure.":"Tough loss on the blacktop. Run it back when you're rested.");
- modal(headline,'<div class="match-score"><div><span>YOUR TEAM</span><strong>'+m.score+'</strong></div><div><span>RESULT</span><strong>'+(won?"W":lost?"L":"D")+'</strong></div><div><span>OPPONENTS</span><strong>'+m.opp+'</strong></div></div><div class="data-card"><h3>YOUR PERFORMANCE</h3><div class="data-row"><span>Format</span><b>'+(formal?"40 minutes · 4 × 10-minute quarters":"Pickup 3v3 · First to 11, win by 2")+'</b></div><div class="data-row"><span>Points</span><b>'+m.playerPoints+'</b></div><div class="data-row"><span>Assists</span><b>'+m.assists+'</b></div><div class="data-row"><span>Defensive stops</span><b>'+m.stops+'</b></div><div class="data-row"><span>Turnovers</span><b>'+m.turnovers+'</b></div></div>'+matchBoxScore(m)+'<p class="empty-note">'+description+'</p><button class="small-btn primary" id="match-done">BACK TO THE STORY</button>',formal?"FINAL BOX SCORE":"PICKUP FINAL");
- $("match-done").onclick=()=>{closeModal();renderWorld();save();evaluateStoryEvents()};
-}
-function panel(name){document.querySelectorAll(".rail-item").forEach(b=>b.classList.toggle("active",b.dataset.panel===name));$("world-view").hidden=name!=="world";$("secondary-view").hidden=name==="world";if(name==="world")return;let c={story:["ARC 1 · U.S. PREP INTERNATIONAL","Your story is unfolding.","A country-adaptive journey from the national final to the end of sophomore year at Westbridge Preparatory Academy."],profile:["PLAYER PROFILE","Your player.","The attributes, background and resources that define your current chapter."],physical:["GAME-DAY CONDITION","Your physical profile.","Track your body measurements, fitness, stamina, energy and current readiness."],career:["BASKETBALL CAREER","The game within the game.","Your team, coach relationship, team chemistry and match record."],people:["YOUR PEOPLE","Relationships are built.","People have their own lives. How you treat them changes what they remember."],phone:["PHONE & SOCIAL","Stay connected.","Messages, invitations and your public presence."]}[name];$("secondary-kicker").textContent=c[0];$("secondary-title").textContent=c[1];$("secondary-intro").textContent=c[2];$("secondary-content").innerHTML=panelContent(name)}
-function panelContent(n){if(n==="people"){ensureNpcWorld();updateNpcWorld()}let card=(t,b)=>'<article class="data-card"><h3>'+t+'</h3>'+b+'</article>',row=(a,b)=>'<div class="data-row"><span>'+a+'</span><b>'+b+'</b></div>',bar=(a,v)=>'<div class="stat-bar-row"><span>'+a+'</span><div class="stat-bar"><i style="width:'+v+'%"></i></div><b>'+v+'</b></div>';if(n==="physical")return card("PHYSICAL MEASUREMENTS",row("Height",G.player.height+" cm")+row("Weight",G.player.weight+" kg")+row("Wingspan",G.player.wingspan+" cm")+row("Position",G.player.position||"SF"))+card("CURRENT CONDITION",bar("ENERGY",G.life.energy)+bar("STAMINA",G.stats.stamina)+bar("FITNESS",G.stats.fitness)+row("Physical readiness",Math.round(G.life.energy*.35+G.stats.stamina*.3+G.stats.fitness*.35)+"/100")+row("Injury status",G.injury?.active?"Recovery / active":"Available"));if(n==="story")return storyPanelContent();if(n==="profile")return card("BASKETBALL & LIFE ATTRIBUTES",Object.entries(G.stats).map(([k,v])=>bar(k.toUpperCase(),v)).join(""))+card("IDENTITY",row("Name",escape(G.player.name))+row("Country",escape(G.player.country))+row("Hometown",escape(G.player.hometown||G.player.country))+row("Position",G.player.position||"SF")+row("Height",G.player.height+" cm")+row("Weight",G.player.weight+" kg")+row("Wingspan",G.player.wingspan+" cm")+row("Age",age())+row("Archetype",G.player.archetype)+row("Birthday",G.player.birthday.day+" "+MONTHS[G.player.birthday.month]+" "+G.player.birthday.year))+card("SCHOOL RECORD",row("Year",G.school.gradeLevel||"Sophomore · Grade 10")+row("Attendance",G.school.attendance+" days")+row("Mathematics",G.school.grades.math)+row("English",G.school.grades.english)+row("Science",G.school.grades.science))+card("LIFE RESOURCES",row("Cash",currencySymbol()+G.life.cash)+row("Fame",G.life.fame)+row("Reputation",G.life.reputation)+row("Legacy",G.life.legacy)+row("Energy",G.life.energy+"/100"));if(n==="career"){let depth=careerDepthInfo(),g=Math.max(1,G.career.games);return card("CURRENT CAREER & DEPTH CHART",row("Team",G.career.team)+row("Depth chart role",depth.unit)+row("Projected minutes",depth.mpg)+row("Life path",G.career.path||"Undecided")+row("Coach trust",G.career.coachTrust)+row("Team chemistry",G.career.chemistry)+row("Academic eligibility",depth.eligible?"Eligible":"At risk · Ineligible"))+card("OFFICIAL COMPETITIVE RECORD",row("Games played",G.career.games)+row("Record",G.career.wins+"W · "+(G.career.draws||0)+"D · "+G.career.losses+"L")+row("Points (PPG)",(G.career.points||0)+" ("+(G.career.games?((G.career.points||0)/g).toFixed(1):"0.0")+")")+row("Assists (APG)",(G.career.assists||0)+" ("+(G.career.games?((G.career.assists||0)/g).toFixed(1):"0.0")+")")+row("Defensive stops",G.career.stops||0)+row("Turnovers",G.career.turnovers||0)+row("Recruitment readiness",recruitmentScore()))+card("PICKUP STREETBALL RECORD",row("Pickup runs",G.career.pickupGames||0)+row("Pickup W–L",(G.career.pickupWins||0)+"W · "+(G.career.pickupLosses||0)+"L")+row("Pickup points",G.career.pickupPoints||0))+card("NEXT STEP",'<p class="empty-note">Your basketball future depends on official game performance, team practice, academics and coach trust. Pickup runs build confidence and flair separately from official stats.</p><button class="small-btn primary" id="tryout-check">CHECK FOR OPPORTUNITIES</button>')}if(n==="people"){let known=Object.entries(PEOPLE).filter(([id])=>!!(G.npcWorld.people[id]?.met||G.flags.metNPC?.[id]||G.memories[id]?.length));if(!known.length)return card("YOUR CIRCLE IS JUST BEGINNING",'<p class="empty-note">You have not met anyone yet. Explore the campus, follow your story and talk to people when your paths cross.</p>');let cards=known.map(([id,p])=>{let s=npcStatus(id),np=G.npcWorld.people[id]||{},last=G.memories[id]?.[0]?.text||"You have only just crossed paths.";return card('<div class="known-person-head"><span class="known-person-avatar">'+npcPortraitSvg(id)+'</span><span>'+escape(p.name)+'<small>'+escape(p.role)+' · '+escape(relationshipKind(id))+'</small></span></div>',row("Relationship",G.relationships[id]||0)+row("Currently",s.activity+" · "+s.place)+(np.goal?row("Goal",escape(np.goal)):"")+row("Availability",s.here?"At your location":"Not here right now.")+row("Last memory",last)+'<button class="small-btn" data-talk="'+id+'">TALK TO THEM</button>')}).join("");let edges=Object.values(G.npcWorld.connections).filter(e=>known.some(([id])=>id===e.a)&&known.some(([id])=>id===e.b));return cards+(edges.length?card("THEIR SOCIAL CIRCLE · CONNECTIONS YOU HAVE DISCOVERED",edges.map(e=>row(PEOPLE[e.a].name+" + "+PEOPLE[e.b].name,e.label+" · "+e.meetings+" shared moments")).join("")):"")}return card("MESSAGES",G.messages.map(m=>'<div class="phone-message"><b>'+escape(m.from)+'</b><p>'+escape(m.text)+'</p></div>').join("")||'<p class="empty-note">No messages yet.</p>')+card("PENDING INVITATIONS",Object.entries(G.npcWorld?.invites||{}).filter(([k,v])=>v.date===dateLabel()&&!v.attended&&!v.missed&&!v.declined&&v.accepted==null).map(([k,v])=>'<div class="phone-message"><b>'+escape(PEOPLE[v.from].name)+' · '+escape(PLACES[v.place]?.name||v.place)+'</b><p>'+escape(v.date)+' · You have been invited to spend time together.</p><button class="small-btn primary" data-invite-accept="'+escape(k)+'">ACCEPT</button> <button class="small-btn" data-invite-decline="'+escape(k)+'">DECLINE</button></div>').join("")||'<p class="empty-note">No pending invitations.</p>')+card("SOCIAL PRESENCE",row("Fame",G.life.fame)+row("Reputation",G.life.reputation))}
-function isAcademicallyEligible(){let g=G.school.grades;return G.stats.academics>=40&&(g.math+g.english+g.science)/3>=40&&(G.flags.missedSchool||0)<3}function recruitmentScore(){let o=["shooting","finishing","passing","defense","flair"].reduce((n,k)=>n+G.stats[k],0)/5;return Math.round(o*.55+G.stats.academics*.15+G.career.coachTrust*.2+G.career.games*.5)}function checkOpportunities(){if(G.story&&G.story.stage<20){toast("Your Arc 1 recruitment and scouting are story-led. Keep progressing through the season.");return}if(!isAcademicallyEligible()){toast("You are not academically eligible yet. Improve your grades and attendance.");G.messages.unshift({from:"SCOUT NETWORK",text:"Your current academic standing needs attention before we can put you forward.",date:dateLabel()});save();return}let score=recruitmentScore(),threshold=G.career.offers.length?78:58;if(score<threshold){toast("Not yet. Build your game, grades and coach trust.");G.messages.unshift({from:"SCOUT NETWORK",text:"No new opportunities yet. Keep developing and stay eligible.",date:dateLabel()});save();return}let teams=["Southside Select Academy","Metro Development Programme","Regional U18 Showcase"];let team=teams[Math.min(G.career.offers.length,teams.length-1)];if(G.career.offers.includes(team)){toast("You have already been invited by this programme.");return}G.career.offers.push(team);G.messages.unshift({from:"SCOUT NETWORK",text:"An invitation has arrived: "+team+" wants to evaluate you at an upcoming showcase. Your next choices matter.",date:dateLabel()});G.life.fame+=2;G.history.unshift({date:dateLabel(),event:"A new basketball opportunity: "+team+"."});modal("An opportunity opens",'<p class="lead">'+team+' has invited you to an evaluation. This is not a guaranteed contract — show up prepared and keep your schoolwork in order.</p><button class="small-btn primary" id="accept-opportunity">ADD TO MY CAREER</button>',"SCOUT NETWORK");$("accept-opportunity").onclick=()=>{G.career.team=team;G.career.role="Invited prospect";G.career.coachTrust=clamp(G.career.coachTrust+2);G.schedule.push({time:"16:00",name:team+" evaluation",date:dateLabel()});closeModal();panel("career");save();toast("Opportunity added to your career.")};save()}function makeSocialPost(){openSocialComposer()}function openSocialComposer(){if(G.flags.socialPostedToday){toast("You have already posted today. Let your last post breathe.");return}let last=G.history[0]?.event||"",opts=[["PHOTO","A snapshot from your current location.","Just another day in the story. 📸"],["LIFE UPDATE","A personal thought or everyday moment.","A lot happening lately. Taking it one day at a time."],["BASKETBALL","Training, the grind or game-day focus.","Back to work. The results will speak."],["WIN CELEBRATION","Celebrate a result on the court.","WE GOT IT DONE. More to come."],["NEW OPPORTUNITY","Share exciting career news.","A new door just opened. Let's see where it leads."],["PARTY / NIGHT OUT","A social night, party or live event.","Good people, good music. Needed this night."],["QUIET MOMENT","A calm photo or reflective thought.","Sometimes you just need a moment for yourself."],["RESPONSE","Address a rumour or public criticism.","I know what happened. I'm not letting other people write my story."]];let contextual=[];if(/(?:Pickup game|Westbridge prep game|National tournament final): win/i.test(last))contextual.push(opts[3]);if(/opportunity|invitation|evaluation/i.test(last))contextual.push(opts[4]);if(G.flags.socialMoment==="party"||G.place==="downtown"||G.place==="waterfront"||G.place==="park")contextual.push(opts[5]);if(G.flags.activeRumour&&!G.flags.activeRumour.resolved)contextual.unshift(opts[7]);let list=[...contextual,...opts.filter(o=>!contextual.includes(o))];let body='<p class="lead">Choose what your character shares. These are in-game posts, not real uploads.</p><div class="social-post-options">'+list.map(o=>'<button class="social-post-option" data-post="'+opts.indexOf(o)+'"><b>'+o[0]+'</b><span>'+o[1]+'</span><small>“'+o[2]+'”</small></button>').join("")+'</div><p class="empty-note">Your post can build followers and fame. Different audiences may react differently as your reputation grows.</p>';modal("Create a social post",body,"YOUR SOCIAL FEED");document.querySelectorAll("[data-post]").forEach(btn=>btn.onclick=()=>publishSocialPost(+btn.dataset.post,opts))}
-function publishSocialPost(index,opts){if(G.flags.socialPostedToday){toast("You have already posted today.");return}let o=opts[index];if(!o)return;G.flags.socialPostedToday=true;G.social=G.social||{posts:0,lastPostDay:0,followers:0};G.social.posts++;let gain=Math.max(1,Math.floor(G.life.fame/3)+1)+(o[0]==="WIN CELEBRATION"&&/(?:Pickup game|Westbridge prep game|National tournament final): win/i.test(G.history[0]?.event||"")?2:0);G.social.followers+=gain;G.life.fame+=1;G.life.energy=clamp(G.life.energy-2);G.social.lastCaption=o[2];G.social.lastType=o[0];if(o[0]==="RESPONSE"&&G.flags.activeRumour&&!G.flags.activeRumour.resolved){G.flags.activeRumour.resolved=true;G.life.reputation+=1;G.messages.unshift({from:"CAMPUS CHAT",text:"Your response is circulating. Some people accept it; others keep talking. The rumour has not disappeared, but you have addressed it.",date:dateLabel()})}G.social.feed=G.social.feed||[];G.social.feed.unshift({date:dateLabel(),type:o[0],caption:o[2],place:PLACES[G.place]?.name||"Southside"});G.social.feed=G.social.feed.slice(0,20);G.history.unshift({date:dateLabel(),event:"You posted to social media: "+o[0].toLowerCase()+"."});G.messages.unshift({from:"SOCIAL",text:"Your "+o[0].toLowerCase()+" is live. "+gain+" new follower"+(gain===1?"":"s")+".",date:dateLabel()});addTime(5);save();closeModal();openPhone();toast("Post published.")}
 
-const CONVERSATION_DATA={
-mom:{topic:"Home and family",prompt:"Mum can tell when something is on your mind.",choices:[["Tell her how the week is really going","You stop pretending everything is easy.",{bond:3,confidence:2,energy:2},"You opened up to Mum about your week."],["Ask about her day and offer help","She appreciates that you remembered her pressures.",{bond:4,rep:1},"You asked Mum about her day and offered help."],["Brush it off and head out","She reminds you that home is always here.",{bond:-1,discipline:1},"You kept the conversation short with Mum."]]},
-bestfriend:{topic:"The next run",prompt:"Darius grins. “You been busy. We still need to settle who runs this court.”",choices:[["Challenge him to a one-on-one","The competition is friendly.",{bond:3,confidence:2,flair:1},"You challenged Darius to settle the score."],["Tell him you've missed hanging out","Basketball isn't the whole conversation.",{bond:4,energy:2},"You told Darius you missed spending time together."],["Ask him to back your next big move","He respects ambition, but wants you grounded.",{bond:1,discipline:1,fame:1},"You spoke to Darius about your ambitions."]]},
-closefriend:{topic:"Life outside basketball",prompt:"Amara puts her phone away. “Tell me something real. How are you actually doing?”",choices:[["Talk honestly about the pressure","She listens without lecturing.",{bond:4,confidence:2},"You trusted Amara with what has been weighing on you."],["Ask about something important to her","She notices you made space for her.",{bond:4,rep:1},"You listened to Amara talk about her plans."],["Keep it light and make her laugh","The mood gets easier.",{bond:2,confidence:1,energy:1},"You shared a lighter moment with Amara."]]},
-marcus:{topic:"Your place on the team",prompt:"Coach Reed folds his arms. “Tell me what you bring — and what still needs work.”",choices:[["Ask for blunt feedback","He respects that you can hear the truth.",{bond:2,coachTrust:4,discipline:2},"You asked Coach Reed for direct feedback."],["Talk about making teammates better","He sees you thinking beyond your own minutes.",{bond:2,coachTrust:3,chemistry:3,passing:1},"You discussed how to help the team."],["Demand to know why you are not playing more","He pushes back. Confidence is good; entitlement is not.",{bond:-2,coachTrust:-3,confidence:1},"You challenged Coach Reed about your minutes."]]},
-amara:{topic:"School and plans",prompt:"Amara closes her notebook. “You always look like you're racing the clock. What are you working towards?”",choices:[["Ask to study together","She likes that you are taking school seriously.",{bond:3,academics:2,discipline:1},"You suggested studying with Amara."],["Ask about her goals after school","She opens up about her future.",{bond:3,rep:1},"You talked with Amara about her plans."],["Tell her about your basketball dream","She reminds you not to neglect everything else.",{bond:2,confidence:2,fame:1},"You shared your basketball ambitions with Amara."]]},
-malik:{topic:"Respect on the court",prompt:"Malik sizes you up. “People say you can play. I care about what happens when the game gets ugly.”",choices:[["Respectfully challenge his crew","He likes the confidence. A rivalry starts.",{bond:2,confidence:2,flair:1},"You challenged Malik's crew and started a rivalry."],["Ask what earns respect here","He gives you honest lessons about the local game.",{bond:3,defense:1,discipline:1},"Malik shared what earns respect in the neighbourhood."],["Talk trash before proving anything","He laughs. You have made yourself a target.",{bond:-2,fame:1},"You talked big to Malik before backing it up."]]},
-jayden:{topic:"Team chemistry",prompt:"Jayden looks tired. “Everybody wants to be the guy. Nobody asks if the team is good.”",choices:[["Ask what has been bothering him","He appreciates that someone finally asked.",{bond:4,chemistry:3,rep:1},"You listened to Jayden's concerns."],["Suggest extra work together","He is up for it.",{bond:3,chemistry:2,fitness:1},"You and Jayden planned an extra training session."],["Tell him to stop overthinking","You may have missed what he was saying.",{bond:-1,confidence:1},"You brushed off Jayden's concerns."]]},
-nina:{topic:"Music and creativity",prompt:"Nina is packing away her notes. “People think you have to choose one thing and become only that.”",choices:[["Ask to hear what she is creating","She shares a rough recording.",{bond:3,confidence:2},"Nina shared her music with you."],["Offer to help promote her next event","She appreciates practical support.",{bond:3,rep:1,fame:1},"You offered to support Nina's next event."],["Talk about needing a break from basketball","She reminds you another interest can be healthy.",{bond:2,energy:2},"You talked with Nina about finding balance."]]},
-elias:{topic:"Community and opportunity",prompt:"Elias pauses. “Your talent can open doors. What you do with those doors is the real question.”",choices:[["Volunteer at the next youth session","He sees you are willing to give back.",{bond:4,rep:3,legacy:1},"You committed to helping at the next youth session."],["Ask for advice about your future","He advises you to keep options open.",{bond:3,academics:1,discipline:2},"You asked Elias for advice about your future."],["Ask about legitimate paid work","He points you towards local opportunities.",{bond:1,confidence:1},"You asked Elias about possible work opportunities."]]},
-sofia:{topic:"Work and responsibility",prompt:"Sofia checks the shop ledger. “Being talented is one thing. Being reliable is another.”",choices:[["Offer to take a shift this week","She values that you are willing to show up.",{bond:3,rep:2,discipline:2},"You offered Sofia help with an upcoming shift."],["Ask how she built her business","She shares lessons about money and patience.",{bond:3,academics:1,discipline:1},"Sofia shared lessons from running her shop."],["Ask for an advance without a shift","She refuses. Trust comes before favours.",{bond:-2,rep:-1},"You asked Sofia for money without offering work."]]},
-leo:{topic:"Stories and photography",prompt:"Leo lowers his camera. “A good portrait catches more than a face. What do you want people to remember?”",choices:[["Talk about the person you want to become","He says the story is still being written.",{bond:3,confidence:2,legacy:1},"You talked with Leo about the person you hope to become."],["Ask him to teach you photography","He shows you how he frames a scene.",{bond:3,discipline:1,confidence:1},"Leo showed you the basics of framing a photograph."],["Ask him to photograph your next game","He is interested if you give him the details.",{bond:2,fame:1},"You discussed photos from your next game with Leo."]]}
-};
-function relationshipKind(id){let n=G.npcWorld?.people?.[id]||{};if(n.dating)return "DATING";if(n.romanceInterest)return "ROMANTIC INTEREST";if(id==="malik"&&(n.rivalry||0)>=3)return "RIVAL";if((n.rivalry||0)>=2)return "RIVAL";if(id==="marcus"||n.kind==="coach")return "COACH · TRUST";if(n.kind==="scout")return "EVALUATOR";if(n.kind==="roommate")return "ROOMMATE";if(n.kind==="guide")return "STUDENT GUIDE";if(n.kind==="athlete")return "TEAMMATE";if(id==="mom")return "FAMILY";if(id==="bestfriend")return "BEST FRIEND";if(id==="closefriend"||id==="amara")return "CLOSE FRIEND";return "ACQUAINTANCE";}
-function rememberConversation(id,textValue){G.memories[id]=G.memories[id]||[];G.memories[id].unshift({date:dateLabel(),text:textValue});G.memories[id]=G.memories[id].slice(0,12);G.npcWorld.people[id].lastConversation=textValue;G.npcWorld.people[id].conversationCount=(G.npcWorld.people[id].conversationCount||0)+1;}
-function resolveConversation(id,index){let data=CONVERSATION_DATA[id],choice=data.choices[index],state=G.npcWorld.people[id];if(!choice||state.usedTopics?.includes(index))return;state.usedTopics=state.usedTopics||[];state.usedTopics.push(index);let effects=choice[2],amount=effects.bond||0;bond(id,amount);let changes={...effects};delete changes.bond;delta(changes);if(id==="malik"&&index===0)state.rivalry=(state.rivalry||0)+1;if(id==="marcus"&&index===0)state.trust=(state.trust||0)+2;rememberConversation(id,choice[3]);addTime(12);G.history.unshift({date:dateLabel(),event:choice[3]});G.messages.unshift({from:PEOPLE[id].name.toUpperCase(),text:"I'll remember that. "+choice[3],date:dateLabel()});closeModal();renderWorld();panel("people");save();evaluateStoryEvents();}
-function generatedTalkOptions(id,kind,state){
- if(kind==="coach")return[
-  ["Ask what you need to do for more minutes","Honest role feedback based on coach trust and eligibility.",{bond:2,coachTrust:2,discipline:1},"Asked Coach what it takes to climb the rotation.","coach"],
-  ["Talk about improving team chemistry","Show you care about the five on the floor, not just touches.",{bond:2,coachTrust:2,chemistry:2},"Talked with Coach about strengthening team chemistry.","coach"],
-  ["Break down defensive positioning","Put extra attention on the end of the floor coaches notice first.",{bond:2,defense:1,coachTrust:1},"Reviewed defensive positioning with Coach.","coach"]
- ];
- if(kind==="scout")return[
-  ["Ask what evaluators look for beyond scoring","Learn how defense, habits and composure travel.",{bond:2,discipline:2,defense:1},"Asked the scout what translates beyond box-score scoring.","scout"],
-  ["Ask how grades affect international recruiting","Confirm academic eligibility standards for next year.",{bond:2,academics:2,discipline:1},"Discussed academic standards with the scout.","scout"],
-  ["Share your sophomore-year goals","Own your development targets without making empty promises.",{bond:2,confidence:2,fame:1},"Shared your sophomore-year development goals with the scout.","scout"]
- ];
- if(kind==="roommate")return[
-  ["Share stories from "+(G.player.hometown||G.player.country),"Bridge the distance from home with someone living down the hall.",{bond:3,confidence:1,energy:2},"Told your roommate about life back in "+(G.player.hometown||G.player.country)+".","roommate"],
-  ["Sync dorm and study schedules","Keep mornings and late-night rest predictable.",{bond:2,discipline:2,academics:1},"Coordinated dorm study and rest routines with your roommate.","roommate"],
-  ["Check in on how they're handling sophomore year","Listen to their pressures outside basketball.",{bond:3,rep:1},"Checked in on how your roommate is adjusting at Westbridge.","roommate"]
- ];
- if(kind==="guide")return[
-  ["Ask how different student circles mix at Westbridge","Get a grounded read on campus culture.",{bond:2,rep:2},"Asked your student guide how campus circles connect.","guide"],
-  ["Ask for tips on managing Westbridge classes","Stay ahead of homework and exams.",{bond:2,academics:2,discipline:1},"Picked up class-management advice from your student guide.","guide"],
-  ["Walk the quad and catch up","Take a breather from gym talk.",{bond:3,energy:2},"Walked the quad and caught up.","guide"]
- ];
- if(kind==="athlete")return[
-  ["Compare practice routines and conditioning","Swap notes on staying sharp over a long season.",{bond:2,chemistry:2,fitness:1},"Compared training notes with a Westbridge teammate.","athlete"],
-  ["Push each other in a competitive matchup","Friendly competition to sharpen your edge.",{bond:2,confidence:2,chemistry:1},"Challenged a teammate to elevate practice intensity.","rivalry"],
-  ["Talk honestly about sharing minutes","Keep the locker room united when competition gets tight.",{bond:3,chemistry:2,discipline:1},"Cleared the air about minutes and team goals.","athlete"]
- ];
- if(kind==="creator"||kind==="clout"){
-  let base=[
-   ["Keep your boundaries and focus on the court","Politely decline turning everything into content.",{bond:1,discipline:2,rep:1},"Set clear boundaries around campus attention.","boundary"],
-   ["Do a quick campus basketball feature","Share your story responsibly and build visibility.",{bond:2,fame:2},"Did a short campus feature for Legacy Social.","feature"]
-  ];
-  if(G.flags.activeRumour&&!G.flags.activeRumour.resolved)base.unshift(["Address the campus rumour directly","Set the record straight so exaggerated gossip slows down.",{bond:1,rep:2,discipline:1},"Addressed the exaggerated campus rumour directly.","clearRumour"]);
-  return base;
- }
- if(kind==="girl"){
-  let base=[
-   ["Talk about life and classes outside basketball","Get to know them beyond campus rumours.",{bond:2,confidence:1},"Talked about life and classes outside the gym.","chat"],
-   ["Share what adjusting to Westbridge has been like","Be honest instead of putting on a tough front.",{bond:3,rep:1},"Shared honestly about adjusting to life at Westbridge.","chat"]
-  ];
-  if((G.relationships[id]||0)>=3&&!state.romanceInterest&&!state.romanceDeclined)base.push(["Show respectful interest","Let them know you enjoy their company and ask if they'd like to get to know each other more.",{bond:2},"Expressed mutual interest respectfully.","interest"]);
-  if(state.romanceInterest&&(G.relationships[id]||0)>=6&&!state.dating&&!state.romanceDeclined)base.push(["Ask them to grab coffee on campus","Keep it low-key, age-appropriate and clearly optional.",{bond:1},"Asked them out for coffee on campus.","date"]);
-  if(state.dating)base.push(["Spend quiet time together after classes","Coffee and conversation away from campus pressure.",{bond:3,confidence:1,energy:2},"Spent quiet time together after classes.","dating"]);
-  return base;
- }
- return[
-  ["Ask about their week at Westbridge","Make space for someone else's perspective.",{bond:2,confidence:1},"Caught up about the week at Westbridge.","chat"],
-  ["Talk about classes and campus life","Build a genuine friendship outside the gym.",{bond:2,academics:1},"Talked about classes and campus life.","chat"],
-  ["Ask what people around campus are saying","Get an honest pulse on your reputation.",{bond:1,rep:1},"Checked in on campus reputation.","pulse"]
- ];
-}
-function talk(id){if(!PEOPLE[id]||!npcAvailable(id)){toast((PEOPLE[id]?.name||"They")+" is not free right now. Check their routine.");return}ensureNpcWorld();let data=CONVERSATION_DATA[id];if(!data&&G.npcWorld.generated.some(n=>n.id===id)){let p=PEOPLE[id],state=G.npcWorld.people[id],generated=G.npcWorld.generated.find(n=>n.id===id);if(state.generatedTalkDate!==dateLabel()){state.generatedTalkDate=dateLabel();state.generatedTalkCount=0}if((state.generatedTalkCount||0)>=2){toast("You have already had a couple of conversations today. Give them some space and come back tomorrow.");return}let opts=generatedTalkOptions(id,generated?.kind||"random",state);let depth=careerDepthInfo();let contextNote=(generated?.kind==="coach"?"Current standing: "+depth.unit+" · Coach trust "+G.career.coachTrust+".":generated?.kind==="scout"?"Evaluators are tracking consistency, defense and grades ("+(isAcademicallyEligible()?"Eligible":"Eligibility at risk")+").":(state.goal?"Goal: "+state.goal:"Your choices shape how they remember you."));let body='<p class="lead">'+escape(state.bio||"A person with their own plans and perspective.")+'</p><p class="empty-note">'+escape(contextNote)+'</p><div class="conversation-options">'+opts.map((o,i)=>'<button class="choice-btn" data-generated-talk="'+i+'"><div>'+escape(o[0])+'<small>'+escape(o[1])+'</small></div></button>').join("")+'</div>';modal(p.name,body,p.role+" · "+relationshipKind(id));document.querySelectorAll("[data-generated-talk]").forEach(b=>b.onclick=()=>{let n=+b.dataset.generatedTalk,choice=opts[n],effects=choice[2]||{},action=choice[4];if(action==="interest"){let mutual=(G.relationships[id]||0)>=3;if(mutual){state.romanceInterest=true;bond(id,effects.bond||2);G.messages.unshift({from:p.name.toUpperCase(),text:"I like talking with you too — no rush, let's keep getting to know each other.",date:dateLabel()})}else{state.romanceDeclined=true;G.messages.unshift({from:p.name.toUpperCase(),text:"I value being friends right now, and I want to keep that boundary clear.",date:dateLabel()})}}else if(action==="date"){let accepted=Math.random()<Math.min(.92,.45+(G.relationships[id]||0)/18);if(accepted){state.dating=true;bond(id,3);G.messages.unshift({from:p.name.toUpperCase(),text:"Coffee after class sounds great. I'm glad you asked.",date:dateLabel()});npcPublicPost(id,"praise","campus life")}else{state.romanceDeclined=true;bond(id,0);G.messages.unshift({from:p.name.toUpperCase(),text:"I appreciate you asking respectfully, but I'd rather stay friends. Thanks for understanding.",date:dateLabel()})}}else{let bondDelta=effects.bond||0;bond(id,bondDelta);let rest={...effects};delete rest.bond;delta(rest);if(action==="rivalry")state.rivalry=(state.rivalry||0)+1;if(action==="clearRumour"&&G.flags.activeRumour){G.flags.activeRumour.resolved=true;G.messages.unshift({from:"CAMPUS CHAT",text:"Your direct clarification cooled down the worst of the rumour.",date:dateLabel()})}if(action==="feature"||action==="pulse")npcPublicPost(id,(G.life.reputation+G.life.fame)>=10?"praise":"criticism","campus conversation")}rememberConversation(id,choice[3]);state.generatedTalkDate=dateLabel();state.generatedTalkCount=(state.generatedTalkCount||0)+1;addTime(action==="date"||action==="dating"?20:10);G.history.unshift({date:dateLabel(),event:"You spoke with "+p.name+": "+choice[3]});closeModal();renderWorld();panel("people");save();evaluateStoryEvents()});return}if(!data)return;let state=G.npcWorld.people[id];if(state.usedTopicsDate!==dateLabel()){state.usedTopics=[];state.usedTopicsDate=dateLabel()}let used=state.usedTopics||[],choices=data.choices.map((c,i)=>({c,i})).filter(x=>!used.includes(x.i));let context=id==="marcus"?(G.career.coachTrust>=8?"Coach has started trusting your consistency.":G.career.coachTrust<0?"Coach is frustrated with your attitude.":"Coach is still evaluating you."):id==="bestfriend"&&daysSinceContact(id)>=4?"Your friend has noticed you've been distant.":"Your recent choices shape this conversation.";let body='<p class="lead">'+escape(data.prompt)+'</p><p class="empty-note">'+escape(context)+'</p><div class="conversation-options">'+choices.map(x=>'<button class="choice-btn" data-conversation-choice="'+x.i+'"><div>'+escape(x.c[0])+'<small>'+escape(x.c[1])+'</small></div></button>').join("")+'</div>';if(!choices.length)body+='<p class="empty-note">You have covered these subjects today. Come back another day.</p>';modal(data.topic,body,PEOPLE[id].name.toUpperCase()+" · "+relationshipKind(id));document.querySelectorAll("[data-conversation-choice]").forEach(b=>b.onclick=()=>resolveConversation(id,+b.dataset.conversationChoice));}
-function handleInvitation(key,accept){let invite=G.npcWorld?.invites?.[key];if(!invite||invite.attended||invite.missed||invite.declined||invite.accepted!==null&&invite.accepted!==undefined){toast("That invitation is no longer available.");return}if(!accept){invite.declined=true;invite.accepted=false;G.relationships[invite.from]=clamp((G.relationships[invite.from]||0)-1);G.history.unshift({date:dateLabel(),event:"You declined "+PEOPLE[invite.from].name+"'s invitation."});G.messages.unshift({from:PEOPLE[invite.from].name.toUpperCase(),text:"No worries. We'll catch up another time.",date:dateLabel()});toast("Invitation declined.");}else{invite.accepted=true;G.messages.unshift({from:"YOU",text:"You accepted "+PEOPLE[invite.from].name+"'s invitation. Head to "+(PLACES[invite.place]?.name||invite.place)+" before it ends.",date:dateLabel()});toast("Invitation accepted. Head there before it expires.");}save();panel("phone");}
+  async _transitionFade(fn) {
+    if (this.fadeEl) this.fadeEl.classList.add("active");
+    await new Promise((r) => setTimeout(r, 240));
+    fn();
+    await new Promise((r) => setTimeout(r, 90));
+    if (this.fadeEl) this.fadeEl.classList.remove("active");
+  }
 
-function world(){panel("world");renderWorld()}
-$("menu-new").onclick=()=>{if(Object.keys(slots).length>=5){toast("Five save files max. Delete one first.");saveMenu();return}$("menu-screen").hidden=true;$("creator-screen").hidden=false};$("menu-continue").onclick=()=>{let id=activeId&&slots[activeId]?activeId:Object.keys(slots).sort((a,b)=>slots[b].updated-slots[a].updated)[0];if(id)load(id);else $("menu-new").click()};$("menu-saves").onclick=saveMenu;$("menu-help").onclick=openHelp;$("menu-settings").onclick=openSettings;$("menu-music-toggle").onclick=()=>{SETTINGS.music=SETTINGS.music===false;localStorage.setItem(SETTINGS_KEY,JSON.stringify(SETTINGS));if(SETTINGS.music)musicStart();else musicStop();syncMusicButton()};syncMusicButton();$("settings-btn").onclick=openSettings;$("creator-back").onclick=()=>{$("creator-screen").hidden=true;$("menu-screen").hidden=false};$("creator-form").onsubmit=e=>{e.preventDefault();let name=$("create-name").value.trim(),country=$("create-country").value.trim(),hometown=$("create-hometown")?.value.trim()||country,position=$("create-position")?.value||"SF",height=+$("create-height").value,weight=+$("create-weight").value,wingspan=+$("create-wingspan").value,day=+$("create-day").value,month=+$("create-month").value,year=+$("create-year").value,type=document.querySelector('input[name="archetype"]:checked')?.value||"all-around",d=new Date(year,month,day);let startDate=new Date(2026,8,1),startingAge=startDate.getFullYear()-year-((startDate.getMonth()<month||(startDate.getMonth()===month&&startDate.getDate()<day))?1:0);if(!name||!country||height<145||height>230||weight<40||weight>150||wingspan<145||wingspan>240||d.getFullYear()!==year||d.getMonth()!==month||d.getDate()!==day||startingAge!==16){toast("Arc 1 begins at age 16. Choose a valid birthday and player profile.");return}newGame({name,country,hometown,position,height,weight,wingspan,birthday:{day,month,year},archetype:type})};document.querySelectorAll('input[name="archetype"]').forEach(r=>r.onchange=()=>{$("archetype-description").textContent=ARCH[r.value].desc});
-$("top-menu").onclick=()=>{save();if(G?.match?.clockTimer)clearInterval(G.match.clockTimer);if(G)G.match=null;gameAudioStop();closeModal(true);G=null;resetWorldRegistries();$("game-screen").hidden=true;$("menu-screen").hidden=false;renderMenu()};$("save-btn").onclick=()=>{save(true);saveMenu()};$("phone-btn").onclick=openPhone;$("calendar-btn").onclick=openCalendar;$("map-btn").onclick=openMap;$("open-map-small").onclick=openMap;$("open-calendar-small").onclick=openCalendar;$("back-world").onclick=world;document.querySelectorAll(".rail-item").forEach(b=>b.onclick=()=>panel(b.dataset.panel));$("secondary-content").addEventListener("click",e=>{let b=e.target.closest("[data-talk]");if(b)talk(b.dataset.talk);let accept=e.target.closest("[data-invite-accept]"),decline=e.target.closest("[data-invite-decline]");if(accept)handleInvitation(accept.dataset.inviteAccept,true);if(decline)handleInvitation(decline.dataset.inviteDecline,false);if(e.target.closest("#tryout-check"))checkOpportunities()});
-document.addEventListener('click',e=>{audioReady();musicStart();if(e.target.closest('button'))soundEffect('tap')},true);loadSlots();G=null;resetWorldRegistries();$("menu-screen").hidden=false;$("creator-screen").hidden=true;$("game-screen").hidden=true;renderMenu();
-})();
+  _load3DEnvironment(envKey, moodOverride, castSpecs = [], opts = {}) {
+    this.ballChoreo.clear();
+    this.engine.clearGroups();
+    this.sceneActors = [];
+
+    const route = this.manager.G?.story?.route || "westbridge";
+    const built = buildEnvironment(envKey, this.engine.textures, { route, mood: moodOverride });
+    this.activeEnv = built;
+    this.engine.worldGroup.add(built.group);
+    this.engine.setMood(moodOverride || built.mood);
+    this.director.configureSceneBounds(built.bounds);
+
+    const anchorMap = built.anchors || {};
+    let actorA = null;
+    let actorB = null;
+    for (const spec of castSpecs) {
+      const npcMeta = this.manager.PEOPLE[spec.id];
+      const rigId = spec.id === "protagonist" ? "protagonist" : (npcMeta?.rigId || spec.id);
+      const rig = createCharacterRig(rigId, spec.look || {});
+      const pt = anchorMap[spec.role || "a"] || anchorMap.a || { x: 0, y: 0, z: 1, rotY: 0 };
+      rig.root.position.set(pt.x, pt.y || 0, pt.z);
+      rig.root.rotation.y = pt.rotY ?? 0;
+      setCharacterState(rig, spec.state || "idle");
+      this.engine.castGroup.add(rig.root);
+      this.sceneActors.push({ id: spec.id, role: spec.role || "a", rig });
+      if ((spec.role || "a") === "a") actorA = rig.root;
+      if (spec.role === "b") actorB = rig.root;
+    }
+
+    this.director.setActors(actorA, actorB);
+    this.director.cutTo(opts.shot || "establishing", { immediate: !!opts.immediate });
+  }
+
+  showMenu() {
+    document.getElementById("menu-screen").hidden = false;
+    document.getElementById("creator-screen").hidden = true;
+    document.getElementById("game-screen").hidden = true;
+
+    const slots = Object.values(this.manager.slots);
+    const continueBtn = document.getElementById("menu-continue");
+    const note = document.getElementById("menu-save-summary");
+    if (this.manager.activeId && this.manager.slots[this.manager.activeId]) {
+      const active = this.manager.slots[this.manager.activeId];
+      if (continueBtn) continueBtn.disabled = false;
+      if (note) note.textContent = `Active Career: ${active.name} · Stage ${(active.data?.story?.stage ?? 0) + 1}/20`;
+    } else if (slots.length) {
+      if (continueBtn) continueBtn.disabled = false;
+      if (note) note.textContent = `${slots.length} saved career(s) ready in Save Files.`;
+    } else {
+      if (continueBtn) continueBtn.disabled = true;
+      if (note) note.textContent = "No saved career yet · Create your prospect to begin.";
+    }
+
+    // Live 3D Westbridge Campus exterior backdrop on menu!
+    this._load3DEnvironment("campus_exterior", "afternoon", [
+      { id: "protagonist", role: "a", state: "talk" },
+      { id: "camila", role: "b", state: "laugh" }
+    ], { shot: "establishing", immediate: true });
+  }
+
+  showCreator() {
+    document.getElementById("menu-screen").hidden = true;
+    document.getElementById("creator-screen").hidden = false;
+    document.getElementById("game-screen").hidden = true;
+  }
+
+  loadAndEnter(slotId) {
+    const loaded = this.manager.load(slotId);
+    if (!loaded) return;
+    this.enterGame();
+  }
+
+  enterGame() {
+    document.getElementById("menu-screen").hidden = true;
+    document.getElementById("creator-screen").hidden = true;
+    document.getElementById("game-screen").hidden = false;
+    this.ui.audio.startAmbient();
+    this.renderCurrentStoryScene(true);
+    this.refreshHUD();
+  }
+
+  renderCurrentStoryScene(immediate = false) {
+    const G = this.manager.G;
+    if (!G) return;
+    const scene = this.manager.getCurrentStoryScene();
+    this.currentBeatIdx = 0;
+    this.dockMode = "story";
+    const route = G.story.route || "westbridge";
+    const cast = scene.castByRoute ? (scene.castByRoute[route] || scene.castByRoute.westbridge) : scene.cast;
+
+    this._load3DEnvironment(scene.envKey, scene.mood, cast, {
+      shot: scene.beats?.[0]?.shot || scene.cameraShot || "establishing",
+      immediate
+    });
+
+    if (scene.envKey === "gym" || scene.envKey === "home_arena" || scene.envKey === "outdoor_court") {
+      if (scene.stage === 0 && this.activeEnv?.courtInfo) {
+        // Show pre-tip-off players ready on court
+        this.ballChoreo.setupCourtSquad(this.activeEnv.courtInfo, { teamSize: 5, immediate: true });
+      }
+    }
+    this._syncDockPanels();
+    this.renderStoryBeat();
+  }
+
+  renderStoryBeat() {
+    const G = this.manager.G;
+    const scene = this.manager.getCurrentStoryScene();
+    if (!G || !scene) return;
+    const beats = scene.beats || [];
+    const beat = beats[Math.min(this.currentBeatIdx, beats.length - 1)] || { speaker: "NARRATOR", text: "" };
+
+    document.getElementById("scene-kicker").textContent = scene.kicker;
+    document.getElementById("scene-heading").textContent = scene.title;
+    const speaker = typeof beat.speaker === "function" ? beat.speaker(G) : beat.speaker;
+    const text = typeof beat.text === "function" ? beat.text(G) : beat.text;
+    document.getElementById("beat-speaker").textContent = speaker;
+    document.getElementById("beat-progress").textContent = `${this.currentBeatIdx + 1} / ${beats.length}`;
+    document.getElementById("beat-text").textContent = text;
+
+    // Trigger beat actor animation & camera cut
+    if (beat.actor && beat.anim) {
+      const found = this.sceneActors.find((a) => a.role === beat.actor);
+      if (found) setCharacterState(found.rig, beat.anim);
+    }
+    if (beat.shot && !G.settings?.reducedMotion) {
+      this.director.cutTo(beat.shot, { focusActor: beat.actor === "b" ? "b" : "a" });
+    }
+
+    const choicesEl = document.getElementById("story-choices");
+    choicesEl.innerHTML = "";
+    if (this.currentBeatIdx < beats.length - 1) {
+      const btn = document.createElement("button");
+      btn.className = "choice-btn primary";
+      btn.textContent = "Continue →";
+      btn.addEventListener("click", () => {
+        this.ui.audio.playClick();
+        this.currentBeatIdx += 1;
+        this.renderStoryBeat();
+      });
+      choicesEl.appendChild(btn);
+    } else {
+      (scene.choices || []).forEach((ch, idx) => {
+        const btn = document.createElement("button");
+        btn.className = idx === 0 ? "choice-btn primary" : "choice-btn";
+        btn.textContent = ch.label;
+        btn.addEventListener("click", () => this._handleStoryChoice(scene, idx));
+        choicesEl.appendChild(btn);
+      });
+    }
+  }
+
+  _handleStoryChoice(scene, idx) {
+    this.ui.audio.playClick(620);
+    const choice = this.manager.applyStoryChoice(scene, idx);
+    if (!choice) return;
+
+    if (choice.nextAction === "launch_final") {
+      this.startMatchMode("competitive", {
+        title: "National Youth Tournament Final (4×10)",
+        oppName: "Capital Select U17",
+        stageAdvanceOnFinish: 1
+      });
+      return;
+    }
+    if (choice.nextAction === "launch_eval") {
+      this.startMatchMode("competitive", {
+        title: "Westbridge Open Gym Evaluation",
+        oppName: "Varsity First Unit",
+        ignoreEligibility: true,
+        stageAdvanceOnFinish: 8
+      });
+      return;
+    }
+    if (choice.nextAction === "launch_pickup") {
+      this.startMatchMode("pickup", {
+        title: "Blacktop Settlement · First to 11 (Win by 2)",
+        oppName: "Jaden & Malik's Trio",
+        stageAdvanceOnFinish: 11
+      });
+      return;
+    }
+    if (choice.nextAction === "launch_showcase") {
+      this.startMatchMode("competitive", {
+        title: "Regional Scout Showcase (4×10)",
+        oppName: "St. Jude Prep",
+        stageAdvanceOnFinish: 16
+      });
+      return;
+    }
+    if (choice.nextAction === "finish_arc1") {
+      this.refreshHUD();
+      this.ui.openArc1Report(this.manager.G.story.report);
+      return;
+    }
+
+    this._transitionFade(() => {
+      this.renderCurrentStoryScene(true);
+      this.refreshHUD();
+    });
+  }
+
+  travelToScene(placeId, note = null) {
+    if (!this.manager.travelTo(placeId)) return;
+    const place = this.manager.PLACES[placeId];
+    const mood = place.mood === "indoor_gym" || place.mood === "indoor_warm" ? place.mood : getTimeMood(this.manager.G.calendar.minutes);
+    const npcs = this.manager.getNPCsAtPlace(placeId);
+    const cast = [{ id: "protagonist", role: "a", state: "idle" }];
+    if (npcs[0]) cast.push({ id: npcs[0].id, role: "b", state: "talk" });
+    if (npcs[1]) cast.push({ id: npcs[1].id, role: "c", state: "idle" });
+
+    this.dockMode = "explore";
+    this._transitionFade(() => {
+      this._load3DEnvironment(place.envKey, mood, cast, { shot: "establishing", immediate: true });
+      setTimeout(() => {
+        if (this.dockMode === "explore") this.director.cutTo(npcs[0] ? "two_shot" : "wide");
+      }, 650);
+      this._syncDockPanels();
+      this.renderExploreDock(note || `Arrived at ${place.name}.`);
+      this.refreshHUD();
+    });
+  }
+
+  renderExploreDock(feedback = null) {
+    const G = this.manager.G;
+    if (!G) return;
+    const place = this.manager.PLACES[G.place];
+    document.getElementById("scene-kicker").textContent = place?.category || "CAMPUS";
+    document.getElementById("scene-heading").textContent = place?.name || "Campus";
+
+    const peopleRow = document.getElementById("scene-people-row");
+    const npcs = this.manager.getNPCsAtPlace(G.place);
+    peopleRow.innerHTML = "";
+    if (!npcs.length) {
+      peopleRow.innerHTML = `<span style="font-size:12px;color:var(--muted)">Quiet right now.</span>`;
+    } else {
+      npcs.forEach((npc) => {
+        const btn = document.createElement("button");
+        btn.className = "choice-btn";
+        btn.textContent = `Talk: ${npc.name}`;
+        btn.addEventListener("click", () => {
+          const res = this.manager.talkToNPC(npc.id, "chat");
+          const actorB = this.sceneActors.find((a) => a.id === npc.id);
+          if (actorB) setCharacterState(actorB.rig, "laugh");
+          this.director.cutTo("ots_a");
+          if (res) {
+            document.getElementById("result-feed").textContent = `${res.reply} (Bond ${res.bond}/10)`;
+            if (npc.romanceEligible && !G.romance.romanceDeclined[npc.id] && res.bond >= 6 && G.romance.partnerId !== npc.id) {
+              const askBtn = document.createElement("button");
+              askBtn.className = "choice-btn primary";
+              askBtn.textContent = `Spend deeper time with ${npc.name}`;
+              askBtn.addEventListener("click", () => {
+                const r2 = this.manager.talkToNPC(npc.id, "romance");
+                document.getElementById("result-feed").textContent = r2.reply;
+                this.refreshHUD();
+              });
+              peopleRow.appendChild(askBtn);
+            }
+          }
+          this.refreshHUD();
+        });
+        peopleRow.appendChild(btn);
+      });
+    }
+
+    const actionsRow = document.getElementById("scene-actions-row");
+    actionsRow.innerHTML = "";
+    const labels = {
+      rest: "Rest & Recover",
+      study: "Study Session",
+      attend_class: "Attend Class",
+      extra_credit: "Extra Credit",
+      practice: "Team Practice",
+      film_room: "Film Room",
+      shootaround: "Open Gym Shots",
+      competitive_game: "Play Official Game (4×10)",
+      pickup: "Run Pickup (First to 11)",
+      shooting_drills: "Blacktop Shooting",
+      lift: "Weight Room Lift",
+      conditioning: "Sprint Conditioning",
+      recovery: "Mobility & Ice Bath",
+      meal: "Eat Meal (-$8)",
+      coffee_shift: "Part-Time Shift",
+      call_home: "Call Mum & Home"
+    };
+    (place?.actions || []).forEach((act) => {
+      const btn = document.createElement("button");
+      btn.className = act === "pickup" || act === "competitive_game" ? "choice-btn primary" : "choice-btn";
+      btn.textContent = labels[act] || act.replace(/_/g, " ");
+      btn.addEventListener("click", () => {
+        this.ui.audio.playClick();
+        if (act === "pickup") {
+          this.startMatchMode("pickup");
+          return;
+        }
+        if (act === "competitive_game") {
+          this.startMatchMode("competitive");
+          return;
+        }
+        const res = this.manager.performLifeAction(act);
+        document.getElementById("result-feed").textContent = res.message;
+        const pActor = this.sceneActors.find((a) => a.id === "protagonist");
+        if (pActor) {
+          setCharacterState(pActor.rig, act === "practice" || act === "lift" ? "train" : act === "study" ? "sit" : "talk");
+        }
+        this.director.cutTo("medium");
+        this.refreshHUD();
+      });
+      actionsRow.appendChild(btn);
+    });
+
+    const placesRow = document.getElementById("scene-places-row");
+    placesRow.innerHTML = "";
+    Object.values(this.manager.PLACES).slice(0, 6).forEach((p) => {
+      const btn = document.createElement("button");
+      btn.className = "ghost-btn compact";
+      btn.textContent = p.name;
+      btn.disabled = p.id === G.place;
+      btn.addEventListener("click", () => this.travelToScene(p.id));
+      placesRow.appendChild(btn);
+    });
+
+    if (feedback) document.getElementById("result-feed").textContent = feedback;
+  }
+
+  startMatchMode(mode = "competitive", context = {}) {
+    const match = this.manager.startBasketballMatch(mode, context);
+    if (!match) return;
+    if (match.blocked) {
+      this.ui.toast(match.reason);
+      return;
+    }
+
+    const courtEnv = mode === "pickup" ? "outdoor_court" : (this.manager.G.worldId === "home" ? "home_arena" : "gym");
+    this.dockMode = "match";
+    this._transitionFade(() => {
+      this._load3DEnvironment(courtEnv, mode === "pickup" ? "afternoon" : "indoor_gym", [], { immediate: true });
+      if (this.activeEnv?.courtInfo) {
+        this.ballChoreo.setupCourtSquad(this.activeEnv.courtInfo, {
+          teamSize: mode === "pickup" ? 3 : 5,
+          immediate: true
+        });
+      }
+      this._syncDockPanels();
+      this.renderMatchDock();
+      this.refreshHUD();
+    });
+  }
+
+  renderMatchDock() {
+    const m = this.manager.G?.match;
+    if (!m) return;
+    document.getElementById("scene-kicker").textContent = m.mode === "pickup" ? "3v3 BLACKTOP PICKUP" : "COMPETITIVE 4×10";
+    document.getElementById("scene-heading").textContent = m.title;
+    document.getElementById("match-score-you").textContent = String(m.score);
+    document.getElementById("match-score-opp").textContent = String(m.opp);
+    document.getElementById("match-title").textContent = m.oppName;
+
+    if (m.mode === "pickup") {
+      document.getElementById("match-clock-info").textContent = m.score >= 10 && m.opp >= 10 ? "DEUCE · WIN BY 2" : "FIRST TO 11 · WIN BY 2";
+    } else {
+      const mm = String(Math.floor(m.clockSeconds / 60)).padStart(2, "0");
+      const ss = String(m.clockSeconds % 60).padStart(2, "0");
+      document.getElementById("match-clock-info").textContent = m.halftimeBreak
+        ? "HALFTIME BREAK"
+        : m.quarterBreak
+          ? `END OF Q${m.quarter - 1}`
+          : `Q${m.quarter} · ${mm}:${ss}`;
+    }
+
+    document.getElementById("match-play-line").textContent = m.playByPlay[0] || "";
+    const decEl = document.getElementById("match-decisions");
+    decEl.innerHTML = "";
+
+    if (m.finished) {
+      const finishBtn = document.createElement("button");
+      finishBtn.className = "choice-btn primary";
+      finishBtn.textContent = `Final ${m.score}–${m.opp} · Box: ${m.box.pts}P/${m.box.reb}R/${m.box.ast}A · Continue →`;
+      finishBtn.addEventListener("click", () => {
+        const hadStoryAdvance = m.stageAdvanceOnFinish !== null && m.stageAdvanceOnFinish !== undefined;
+        this.manager.G.match = null;
+        this.manager.save();
+        if (hadStoryAdvance) {
+          this._transitionFade(() => {
+            this.renderCurrentStoryScene(true);
+            this.refreshHUD();
+          });
+        } else {
+          this.travelToScene(this.manager.G.place, "Game finished and stats logged to your career.");
+        }
+      });
+      decEl.appendChild(finishBtn);
+      return;
+    }
+
+    if (m.quarterBreak || m.halftimeBreak) {
+      const nextQBtn = document.createElement("button");
+      nextQBtn.className = "choice-btn primary";
+      nextQBtn.textContent = m.halftimeBreak ? "Begin 2nd Half →" : `Start Q${m.quarter} →`;
+      nextQBtn.addEventListener("click", () => {
+        this.manager.playBasketballTurn("continue");
+        this.renderMatchDock();
+      });
+      decEl.appendChild(nextQBtn);
+      return;
+    }
+
+    const opts = m.possession === "player"
+      ? [
+          { id: "drive", label: "Attack the Rim" },
+          { id: "three", label: "Pull Three" },
+          { id: "midrange", label: "Midrange Pull-Up" },
+          { id: "pass", label: "Hit Open Cutter" }
+        ]
+      : [
+          { id: "contain", label: "Contain Drive" },
+          { id: "contest", label: "Contest Shot" },
+          { id: "steal", label: "Jump Passing Lane" },
+          { id: "switch", label: "Switch & Box Out" }
+        ];
+
+    opts.forEach((o, i) => {
+      const btn = document.createElement("button");
+      btn.className = i === 0 ? "choice-btn primary" : "choice-btn";
+      btn.textContent = o.label;
+      btn.addEventListener("click", () => {
+        const res = this.manager.playBasketballTurn(o.id);
+        if (res?.outcome) {
+          this.ballChoreo.triggerPlay(o.id, res.outcome);
+          if (res.outcome.scored) this.ui.audio.playSwish();
+          else this.ui.audio.playClick(340);
+        }
+        this.renderMatchDock();
+        this.refreshHUD();
+      });
+      decEl.appendChild(btn);
+    });
+  }
+
+  _syncDockPanels() {
+    document.getElementById("dock-story-pane").hidden = this.dockMode !== "story";
+    document.getElementById("dock-explore-pane").hidden = this.dockMode !== "explore";
+    document.getElementById("dock-match-pane").hidden = this.dockMode !== "match";
+    document.getElementById("mode-story-btn").classList.toggle("active", this.dockMode === "story");
+    document.getElementById("mode-explore-btn").classList.toggle("active", this.dockMode === "explore");
+  }
+
+  refreshHUD() {
+    const G = this.manager.G;
+    if (!G) return;
+    const place = this.manager.PLACES[G.place];
+    document.getElementById("hud-location").textContent = (place?.name || G.place).toUpperCase();
+    document.getElementById("hud-date").textContent = formatDate(G.calendar);
+    document.getElementById("hud-clock").textContent = formatTime(G.calendar.minutes);
+    document.getElementById("hud-energy").textContent = `${G.life.energy}/${G.life.maxEnergy}`;
+    document.getElementById("hud-academics").textContent = String(computeAcademicsAvg(G));
+    document.getElementById("hud-cash").textContent = `${G.life.currency}${G.life.cash}`;
+    document.getElementById("summary-overall").textContent = String(computeOverall(G));
+  }
+
+  _bindEvents() {
+    document.getElementById("menu-new")?.addEventListener("click", () => {
+      this.ui.audio.playClick();
+      this.showCreator();
+    });
+    document.getElementById("creator-back")?.addEventListener("click", () => this.showMenu());
+
+    document.getElementById("menu-continue")?.addEventListener("click", () => {
+      if (this.manager.activeId) {
+        this.loadAndEnter(this.manager.activeId);
+      } else {
+        const firstId = Object.keys(this.manager.slots)[0];
+        if (firstId) this.loadAndEnter(firstId);
+      }
+    });
+    document.getElementById("menu-saves")?.addEventListener("click", () => this.ui.openSaveMenu());
+    document.getElementById("menu-settings")?.addEventListener("click", () => this.ui.openSettings());
+    document.getElementById("menu-help")?.addEventListener("click", () => this.ui.openHelp());
+
+    document.getElementById("menu-music-toggle")?.addEventListener("click", (e) => {
+      this.ui.audio.musicOn = !this.ui.audio.musicOn;
+      if (this.ui.audio.musicOn) this.ui.audio.startAmbient();
+      else this.ui.audio.stopAmbient();
+      e.currentTarget.textContent = `Audio: ${this.ui.audio.musicOn ? "On" : "Off"}`;
+    });
+
+    // Prototype 3D Scene Tour straight from menu so evaluators can cycle Westbridge Exterior -> Gym -> Basketball immediately
+    document.getElementById("menu-prototype-preview")?.addEventListener("click", () => {
+      const tourStops = [
+        { env: "campus_exterior", shot: "establishing", msg: "3D Scene Tour: Westbridge Prep Campus Exterior" },
+        { env: "campus_exterior", shot: "two_shot", msg: "Camera Director: Two-Character Conversation Framing" },
+        { env: "hallway", shot: "wide", msg: "Transitioned to Westbridge Academic Hallway" },
+        { env: "gym", shot: "court_wide", bball: true, msg: "3D Basketball Gym Sequence Active" }
+      ];
+      const next = tourStops[this.shotCycleIdx % tourStops.length];
+      this.shotCycleIdx += 1;
+      this._transitionFade(() => {
+        this._load3DEnvironment(next.env, next.env === "gym" ? "indoor_gym" : "afternoon", [
+          { id: "protagonist", role: "a", state: "talk" },
+          { id: "camila", role: "b", state: "laugh" }
+        ], { shot: next.shot, immediate: true });
+        if (next.bball && this.activeEnv?.courtInfo) {
+          this.ballChoreo.setupCourtSquad(this.activeEnv.courtInfo, { teamSize: 3, immediate: true });
+          this.ballChoreo.triggerPlay("three", { scored: true, possession: "player" });
+        }
+        this.ui.toast(next.msg);
+      });
+    });
+
+    // Archetype live description
+    document.querySelectorAll('input[name="archetype"]').forEach((radio) => {
+      radio.addEventListener("change", (e) => {
+        const desc = ARCHETYPES[e.target.value]?.desc || "";
+        document.getElementById("archetype-description").textContent = desc;
+      });
+    });
+
+    // Character Creation submit
+    document.getElementById("creator-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      this.ui.audio.playClick(660);
+      this.manager.newGame({
+        name: document.getElementById("create-name").value,
+        country: document.getElementById("create-country").value,
+        hometown: document.getElementById("create-hometown").value,
+        position: document.getElementById("create-position").value,
+        height: document.getElementById("create-height").value,
+        weight: document.getElementById("create-weight").value,
+        wingspan: document.getElementById("create-wingspan").value,
+        birthday: {
+          day: Number(document.getElementById("create-day").value) || 14,
+          month: Number(document.getElementById("create-month").value) || 5,
+          year: Number(document.getElementById("create-year").value) || 2010
+        },
+        archetype: document.querySelector('input[name="archetype"]:checked')?.value || "all-around"
+      });
+      this.enterGame();
+      this.ui.openPrologueBook(() => this.renderCurrentStoryScene(false));
+    });
+
+    // Top bar & dock controls
+    document.getElementById("top-menu")?.addEventListener("click", () => this.showMenu());
+    document.getElementById("map-btn")?.addEventListener("click", () => this.ui.openMapDrawer());
+    document.getElementById("phone-btn")?.addEventListener("click", () => this.ui.openPhoneDrawer());
+    document.getElementById("player-btn")?.addEventListener("click", () => this.ui.openPlayerDrawer());
+    document.getElementById("people-btn")?.addEventListener("click", () => this.ui.openPeopleDrawer());
+    document.getElementById("calendar-btn")?.addEventListener("click", () => this.ui.openCalendarDrawer());
+    document.getElementById("save-btn")?.addEventListener("click", () => this.ui.openSaveMenu());
+    document.getElementById("settings-btn")?.addEventListener("click", () => this.ui.openSettings());
+
+    document.getElementById("mode-story-btn")?.addEventListener("click", () => {
+      if (this.manager.G?.match) return;
+      this.renderCurrentStoryScene(false);
+    });
+    document.getElementById("mode-explore-btn")?.addEventListener("click", () => {
+      if (this.manager.G?.match) return;
+      this.travelToScene(this.manager.G.place);
+    });
+
+    document.getElementById("camera-cycle-btn")?.addEventListener("click", (e) => {
+      const shot = SHOT_CYCLE[this.shotCycleIdx % SHOT_CYCLE.length];
+      this.shotCycleIdx += 1;
+      this.director.cutTo(shot);
+      e.currentTarget.textContent = `Angle: ${shot.replace("_", " ")}`;
+    });
+
+    document.getElementById("toggle-dock-btn")?.addEventListener("click", () => {
+      document.getElementById("director-dock").hidden = true;
+      document.getElementById("restore-hud-btn").hidden = false;
+    });
+    document.getElementById("restore-hud-btn")?.addEventListener("click", () => {
+      document.getElementById("director-dock").hidden = false;
+      document.getElementById("restore-hud-btn").hidden = true;
+    });
+  }
+}
+
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  window.__LEGACY_APP__ = new LegacyApp();
+}

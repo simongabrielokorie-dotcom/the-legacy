@@ -1,9 +1,216 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10151d"><title>THE LEGACY · ARC 1 U.S. PREP INTERNATIONAL</title><link rel="stylesheet" href="style.css?v=arc1-complete-20261213-1"></head><body>
-<div id="menu-screen" class="screen menu-screen">
-<div class="menu-atmosphere" aria-hidden="true"><img class="menu-photo-primary" src="https://images.unsplash.com/photo-1768554630751-6448593749eb?auto=format&amp;fit=crop&amp;fm=jpg&amp;q=88&amp;w=2200" alt="Empty high-school basketball gym with a hardwood court and hoop"><div class="menu-orbit orbit-one"></div><div class="menu-orbit orbit-two"></div><div class="menu-court-art"><div class="menu-court-circle"></div><div class="menu-court-key"></div><div class="menu-court-line"></div><div class="menu-ball"></div></div><div class="menu-grain"></div></div>
-<header class="menu-brand"><b class="brand-mark">L</b><div><span>THE</span><strong>LEGACY</strong><small>YOUR LIFE. YOUR CALL.</small></div><div class="menu-edition">A BASKETBALL LIFE RPG <i>•</i> ARC ONE</div></header>
-<main class="menu-stage"><section class="menu-copy"><p class="kicker"><i></i> THE NEXT CHAPTER STARTS HERE</p><h1>MAKE YOUR<br><em>OWN LEGACY.</em></h1><p class="menu-description">The game is only the beginning. Build your player, find your people, and decide what kind of life you want to lead.</p><div class="menu-actions"><button class="primary-btn" id="menu-new"><span>START A NEW LIFE</span><b>↗</b></button><button class="secondary-btn" id="menu-continue"><span>CONTINUE STORY</span><b>→</b></button><div class="menu-utility-row"><button class="secondary-btn" id="menu-saves">SAVE FILES</button><button class="secondary-btn" id="menu-help">HOW TO PLAY</button><button class="secondary-btn" id="menu-settings">SETTINGS</button></div></div></section>
-<aside class="menu-feature"><div class="feature-top"><span>YOUR STORY. YOUR RULES.</span><b>01 <i>/</i> ∞</b></div><div class="feature-copy"><small>EVERY DECISION COUNTS</small><strong>THE WORLD<br>DOESN'T WAIT.</strong><p>Train. Compete. Connect. Rise.</p></div><div class="feature-bottom"><span>CREATE YOUR PLAYER</span><span>LIVE YOUR LEGACY <b>↗</b></span></div></aside></main>
-<footer class="menu-foot"><span>AN OPEN-WORLD LIFE RPG</span><span id="menu-save-summary">NO SAVED LIVES YET · START YOUR STORY</span><button id="menu-music-toggle" class="music-toggle" type="button" aria-pressed="true"><i></i><span>MUSIC ON</span></button></footer></div>
-<div id="creator-screen" class="screen creator-screen" hidden><main class="creator-wrap"><button class="text-btn" id="creator-back">← MAIN MENU</button><p class="kicker">CHAPTER ZERO · THE BEGINNING</p><h1>Create your<br><em>protagonist.</em></h1><p class="lead">There is no preset hero. This story belongs to the player you create.</p><form id="creator-form" class="creator-form"><label>YOUR NAME<input id="create-name" maxlength="24" placeholder="What should people call you?" required></label><label>COUNTRY / NATIONALITY<input id="create-country" maxlength="36" required></label><label>HOMETOWN / CITY<input id="create-hometown" maxlength="36"></label><label>POSITION<select id="create-position" required><option value="PG">POINT GUARD</option><option value="SG">SHOOTING GUARD</option><option value="SF" selected>SMALL FORWARD</option><option value="PF">POWER FORWARD</option><option value="C">CENTER</option></select></label><div class="birthday-row"><label>HEIGHT · CM<input id="create-height" type="number" min="145" max="230" value="196" required></label><label>WEIGHT · KG<input id="create-weight" type="number" min="40" max="150" value="80" required></label><label>WINGSPAN · CM<input id="create-wingspan" type="number" min="145" max="240" value="196" required></label></div><label>DATE OF BIRTH<div class="birthday-row"><input id="create-day" type="number" min="1" max="31" placeholder="DD" required><select id="create-month" required><option value="">MONTH</option><option value="0">JAN</option><option value="1">FEB</option><option value="2">MAR</option><option value="3">APR</option><option value="4">MAY</option><option value="5">JUN</option><option value="6">JUL</option><option value="7">AUG</option><option value="8">SEP</option><option value="9">OCT</option><option value="10">NOV</option><option value="11">DEC</option></select><input id="create-year" type="number" min="2009" max="2010" value="2010" required></div></label><label>STARTING ARCHETYPE<div class="archetype-grid"><label class="archetype-option"><input type="radio" name="archetype" value="shooter" ><b>SHOOTER</b><small>Range & movement</small></label><label class="archetype-option"><input type="radio" name="archetype" value="slasher" ><b>SLASHER</b><small>Rim pressure</small></label><label class="archetype-option"><input type="radio" name="archetype" value="playmaker" ><b>PLAYMAKER</b><small>Vision & creation</small></label><label class="archetype-option"><input type="radio" name="archetype" value="all-around" checked><b>ALL-AROUND</b><small>Balanced start</small></label><label class="archetype-option"><input type="radio" name="archetype" value="defender" ><b>DEFENDER</b><small>Stops & physicality</small></label></div></label><div class="archetype-description" id="archetype-description">Balanced foundation. Your development will be shaped by your choices.</div><button class="primary-btn" type="submit">CREATE MY STORY <b>↗</b></button></form></main></div>
-<div id="game-screen" class="screen game-screen" hidden><header class="game-topbar"><button class="brand-mini" id="top-menu"><b class="brand-mark">L</b><span>THE LEGACY</span></button><div class="top-clock"><strong id="hud-clock">08:00</strong><small id="hud-date">TUESDAY · 1 SEP 2026</small></div><div class="top-actions"><button class="utility-btn" id="phone-btn">Phone</button><button class="utility-btn" id="calendar-btn">Calendar</button><button class="utility-btn" id="map-btn">Map</button><button class="utility-btn" id="settings-btn">Settings</button><button class="save-btn" id="save-btn">SAVE</button></div></header><div class="game-shell"><aside class="left-rail"><small>YOUR WORLD</small><button class="rail-item active" data-panel="world"><span>Explore</span></button><button class="rail-item" data-panel="story"><span>Story</span></button><button class="rail-item" data-panel="profile"><span>Player</span></button><button class="rail-item" data-panel="physical"><span>Physical</span></button><button class="rail-item" data-panel="career"><span>Career</span></button><button class="rail-item" data-panel="people"><span>People</span></button><button class="rail-item" data-panel="phone"><span>Phone</span></button></aside><main class="game-main"><section class="hud-strip"><div><small>LOCATION</small><b id="hud-location">HOME</b></div><div><small>ENERGY</small><b id="hud-energy">82 / 100</b><div class="meter"><i id="energy-meter"></i></div></div><div><small>CASH</small><b id="hud-cash">€45</b></div><div><small>FAME</small><b id="hud-fame">0</b></div><div><small>REPUTATION</small><b id="hud-rep">10</b></div></section><section id="world-view" class="world-layout"><div class="scene-column"><div class="explore-page-heading"><div><p class="kicker">YOUR WORLD</p><h2>Explore</h2><span>Choose where to go and what to do.</span></div><div class="explore-status"><b id="explore-current-time">08:00</b><small id="explore-current-place">HOME</small></div></div><div class="scene-visual" id="scene-visual"><div id="scene-art" class="scene-art" aria-hidden="true"></div><div class="scene-label"><span id="scene-category">HOME</span><b id="scene-time">08:00</b></div><div class="scene-caption"><small>WESTBRIDGE PREPARATORY ACADEMY</small><h1 id="scene-heading">A new day.</h1></div></div><article class="story-panel"><div class="story-meta"><span id="story-date">TUESDAY · SEPTEMBER 1</span><span>YOUR STORY</span></div><p id="story-text"></p><div id="npc-dialogue" class="npc-dialogue" hidden><div class="npc-avatar"></div><div><small id="npc-role"></small><b id="npc-name"></b><p id="npc-line"></p></div></div><div class="choice-heading"><b>WHAT DO YOU DO?</b><small>YOUR DECISIONS SHAPE WHAT HAPPENS NEXT</small></div><div id="choice-list" class="choice-list"></div><div id="result-feed" class="result-feed">Your story is yours to write.</div><button class="small-btn primary continue-story-btn" id="continue-story-btn">CONTINUE STORY →</button></article></div><aside class="world-sidebar"><section class="side-card"><div class="summary-top"><div class="avatar-initial" id="avatar-initial">?</div><div><small>YOUR PLAYER</small><h2 id="summary-name">New Prospect</h2><span id="summary-meta">AGE 16 · ALL-AROUND</span></div></div><div class="overall-line"><strong id="summary-overall">55</strong><span>OVERALL</span><span class="level-pill">LV <b id="summary-level">1</b></span></div><div class="quick-stats"><div><small>STAMINA</small><b id="summary-stamina">70</b></div><div><small>ACADEMICS</small><b id="summary-academics">55</b></div><div><small>LEGACY</small><b id="summary-legacy">0</b></div></div></section><section class="side-card"><div class="card-title"><b>WORLD MAP</b><button class="text-btn" id="open-map-small">FULL MAP ↗</button></div><div class="district-mini" id="district-mini"><div class="district-road"></div><div id="mini-pins"></div></div><div id="location-list" class="location-list"></div></section><section class="side-card"><div class="card-title"><b>TODAY'S SCHEDULE</b><button class="text-btn" id="open-calendar-small">VIEW ALL ↗</button></div><div id="schedule-preview"><p class="empty-note">No fixed events today.</p></div></section></aside></section><section id="secondary-view" class="secondary-view" hidden><button class="text-btn" id="back-world">← BACK TO WORLD</button><p class="kicker" id="secondary-kicker">PLAYER PROFILE</p><h1 id="secondary-title"></h1><p id="secondary-intro" class="lead"></p><div id="secondary-content" class="secondary-content"></div></section></main></div><footer class="game-footer"><span>THE LEGACY · ARC 1 · U.S. PREP INTERNATIONAL</span><span id="save-indicator">AUTOSAVE READY</span></footer></div><div id="travel-transition" class="travel-transition" aria-hidden="true"><div class="transition-mark">L</div><b>TRAVELLING</b><small>YOUR NEXT DESTINATION</small></div><div id="modal-root"></div><div id="toast" class="toast"></div><script src="src/main.js?v=arc1-complete-20261213-1"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f16">
+  <title>THE LEGACY · Cinematic 3D Basketball &amp; Life Simulation</title>
+  <meta name="description" content="Cinematic scene-based 3D basketball and coming-of-age life simulation RPG. Direct your career, academics, friendships, and legacy across international prep basketball.">
+  <meta property="og:title" content="THE LEGACY · Cinematic 3D Basketball & Life Simulation">
+  <meta property="og:description" content="Experience an international prospect's life through real-time 3D environments, animated characters, cinematic camera direction, and basketball decisions.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="style.css?v=3d-arc1-20261213">
+</head>
+<body>
+  <!-- Real-Time Full-Viewport Three.js Stage -->
+  <div id="three-stage" class="three-stage" aria-label="3D World Stage"></div>
+  <div id="cinema-fade" class="cinema-fade" aria-hidden="true"></div>
+
+  <!-- Main Menu Overlay over Live 3D Campus -->
+  <div id="menu-screen" class="screen menu-screen">
+    <header class="menu-header">
+      <div class="brand-lockup">
+        <span class="brand-mark">L</span>
+        <div>
+          <strong>THE LEGACY</strong>
+          <small>CINEMATIC 3D LIFE &amp; BASKETBALL RPG · ARC 1</small>
+        </div>
+      </div>
+      <div class="menu-header-actions">
+        <button id="menu-music-toggle" class="ghost-btn" type="button" aria-pressed="true">Audio: On</button>
+        <button id="menu-settings" class="ghost-btn" type="button">Settings</button>
+        <button id="menu-help" class="ghost-btn" type="button">Guide</button>
+      </div>
+    </header>
+
+    <main class="menu-hero-panel">
+      <p class="eyebrow">AGE 16 · INTERNATIONAL PROSPECT</p>
+      <h1>DIRECT YOUR<br><em>OWN LEGACY.</em></h1>
+      <p class="menu-lead">Step into real-time 3D scenes—from hometown tournament tip-off to Westbridge Preparatory Academy, Valencia, or your home club. Every conversation, class, and possession shapes who you become.</p>
+      <div class="menu-cta-row">
+        <button id="menu-new" class="primary-btn" type="button">Start New Life</button>
+        <button id="menu-continue" class="secondary-btn" type="button">Continue Story</button>
+        <button id="menu-saves" class="ghost-btn" type="button">Save Files</button>
+        <button id="menu-prototype-preview" class="ghost-btn" type="button">3D Scene Tour</button>
+      </div>
+      <div id="menu-save-summary" class="menu-save-note">No saved career yet · Create your prospect to begin.</div>
+    </main>
+  </div>
+
+  <!-- Character Creator Overlay -->
+  <div id="creator-screen" class="screen creator-screen" hidden>
+    <div class="creator-card">
+      <div class="creator-top">
+        <button id="creator-back" class="ghost-btn" type="button">← Back</button>
+        <span class="eyebrow">CHAPTER ZERO · PROSPECT PROFILE</span>
+      </div>
+      <h2>Create Your Protagonist</h2>
+      <p class="creator-sub">Your nationality, physical frame, and playstyle follow you into every 3D scene and scouting report.</p>
+      <form id="creator-form" class="creator-grid">
+        <label>Full Name<input id="create-name" maxlength="28" placeholder="e.g. Kofi Mensah" required></label>
+        <label>Country / Nationality<input id="create-country" maxlength="36" value="Nigeria" required></label>
+        <label>Hometown / City<input id="create-hometown" maxlength="36" value="Lagos" required></label>
+        <label>Position
+          <select id="create-position" required>
+            <option value="PG">PG · Point Guard</option>
+            <option value="SG">SG · Shooting Guard</option>
+            <option value="SF" selected>SF · Small Forward</option>
+            <option value="PF">PF · Power Forward</option>
+            <option value="C">C · Center</option>
+          </select>
+        </label>
+        <label>Height (cm)<input id="create-height" type="number" min="155" max="228" value="196" required></label>
+        <label>Weight (kg)<input id="create-weight" type="number" min="52" max="145" value="82" required></label>
+        <label>Wingspan (cm)<input id="create-wingspan" type="number" min="155" max="240" value="202" required></label>
+        <div class="dob-group">
+          <span>Date of Birth</span>
+          <div class="dob-inputs">
+            <input id="create-day" type="number" min="1" max="31" value="14" required>
+            <select id="create-month" required>
+              <option value="0">JAN</option><option value="1">FEB</option><option value="2">MAR</option>
+              <option value="3">APR</option><option value="4">MAY</option><option value="5" selected>JUN</option>
+              <option value="6">JUL</option><option value="7">AUG</option><option value="8">SEP</option>
+              <option value="9">OCT</option><option value="10">NOV</option><option value="11">DEC</option>
+            </select>
+            <input id="create-year" type="number" min="2009" max="2010" value="2010" required>
+          </div>
+        </div>
+        <div class="archetype-block">
+          <span>Starting Archetype</span>
+          <div class="archetype-row">
+            <label class="arch-choice"><input type="radio" name="archetype" value="shooter"><b>Shooter</b><small>Range</small></label>
+            <label class="arch-choice"><input type="radio" name="archetype" value="slasher"><b>Slasher</b><small>Rim</small></label>
+            <label class="arch-choice"><input type="radio" name="archetype" value="playmaker"><b>Playmaker</b><small>Vision</small></label>
+            <label class="arch-choice"><input type="radio" name="archetype" value="all-around" checked><b>All-Around</b><small>Balanced</small></label>
+            <label class="arch-choice"><input type="radio" name="archetype" value="defender"><b>Defender</b><small>Stops</small></label>
+          </div>
+          <p id="archetype-description" class="arch-desc">Balanced foundation. Your development will be shaped by your choices.</p>
+        </div>
+        <div class="creator-submit-row">
+          <button class="primary-btn" type="submit">Enter Prologue</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Minimal Cinematic Game HUD -->
+  <div id="game-screen" class="screen game-screen" hidden>
+    <header class="cinema-topbar">
+      <div class="topbar-left">
+        <button id="top-menu" class="brand-chip" type="button"><b>L</b><span>THE LEGACY</span></button>
+        <div class="scene-meta-bar">
+          <strong id="hud-location">HOME</strong>
+          <span id="hud-date">TUESDAY · 1 SEP 2026</span>
+          <b id="hud-clock" class="mono">08:00</b>
+        </div>
+      </div>
+
+      <div class="topbar-stats">
+        <div class="stat-readout"><span>ENERGY</span><b id="hud-energy" class="mono">88/100</b></div>
+        <div class="stat-readout"><span>GRADES</span><b id="hud-academics" class="mono">56</b></div>
+        <div class="stat-readout"><span>CASH</span><b id="hud-cash" class="mono">$120</b></div>
+        <div class="stat-readout"><span>OVR</span><b id="summary-overall" class="mono">58</b></div>
+      </div>
+
+      <nav class="topbar-tools" aria-label="Game Menus">
+        <button id="map-btn" class="tool-btn" type="button">Map</button>
+        <button id="phone-btn" class="tool-btn" type="button">Phone</button>
+        <button id="player-btn" class="tool-btn" type="button">Player</button>
+        <button id="people-btn" class="tool-btn" type="button">People</button>
+        <button id="calendar-btn" class="tool-btn" type="button">Schedule</button>
+        <button id="save-btn" class="tool-btn accent" type="button">Save</button>
+        <button id="settings-btn" class="tool-btn" type="button">Settings</button>
+        <button id="toggle-dock-btn" class="tool-btn" type="button">Hide HUD</button>
+      </nav>
+    </header>
+
+    <!-- Bottom Collapsible Cinematic Director Dock -->
+    <section id="director-dock" class="director-dock" aria-live="polite">
+      <div class="dock-header">
+        <div class="dock-title-group">
+          <span id="scene-kicker" class="eyebrow">SCENE</span>
+          <h2 id="scene-heading">Opening Scene</h2>
+        </div>
+        <div class="dock-mode-tabs">
+          <button id="mode-story-btn" class="mode-tab active" type="button">Story Scene</button>
+          <button id="mode-explore-btn" class="mode-tab" type="button">Campus &amp; Actions</button>
+          <button id="camera-cycle-btn" class="ghost-btn compact" type="button">Angle: Auto</button>
+        </div>
+      </div>
+
+      <!-- Story & Dialogue Mode -->
+      <div id="dock-story-pane" class="dock-body">
+        <div class="dialogue-box">
+          <div class="speaker-line">
+            <strong id="beat-speaker">NARRATOR</strong>
+            <span id="beat-progress" class="mono">1 / 1</span>
+          </div>
+          <p id="beat-text">Loading scene...</p>
+        </div>
+        <div id="story-choices" class="choice-row"></div>
+      </div>
+
+      <!-- Open Campus & Daily Actions Mode -->
+      <div id="dock-explore-pane" class="dock-body" hidden>
+        <div class="explore-split">
+          <div class="explore-col">
+            <span class="sub-label">PEOPLE HERE NOW</span>
+            <div id="scene-people-row" class="action-grid"></div>
+          </div>
+          <div class="explore-col">
+            <span class="sub-label">ACTIVITIES &amp; BASKETBALL</span>
+            <div id="scene-actions-row" class="action-grid"></div>
+          </div>
+          <div class="explore-col">
+            <span class="sub-label">QUICK DESTINATION</span>
+            <div id="scene-places-row" class="action-grid"></div>
+          </div>
+        </div>
+        <p id="result-feed" class="action-feedback">Choose an activity, talk with someone nearby, or visit another 3D location.</p>
+      </div>
+
+      <!-- Live 3D Basketball Match Mode -->
+      <div id="dock-match-pane" class="dock-body" hidden>
+        <div class="scoreboard-bar">
+          <div class="score-side"><span>YOU</span><strong id="match-score-you" class="mono">0</strong></div>
+          <div class="score-center">
+            <b id="match-title">3v3 Pickup</b>
+            <span id="match-clock-info" class="mono">FIRST TO 11 · WIN BY 2</span>
+          </div>
+          <div class="score-side"><span>OPP</span><strong id="match-score-opp" class="mono">0</strong></div>
+        </div>
+        <p id="match-play-line" class="match-play-line">Check ball.</p>
+        <div id="match-decisions" class="choice-row"></div>
+      </div>
+    </section>
+
+    <button id="restore-hud-btn" class="restore-hud-btn" type="button" hidden>Show HUD</button>
+  </div>
+
+  <!-- On-Demand Overlay Drawers & Modals -->
+  <div id="modal-root"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="src/main.js?v=3d-arc1-20261213"></script>
+</body>
+</html>
