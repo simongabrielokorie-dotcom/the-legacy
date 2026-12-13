@@ -636,3 +636,41 @@ body{overflow-x:hidden}
 .menu-ball{display:none}
 .menu-feature{background:linear-gradient(145deg,#172536b8,#101a27e8 62%,#101a27f2),url("https://images.unsplash.com/photo-1768554630751-6448593749eb?auto=format&fit=crop&fm=jpg&q=88&w=1400") center 52%/cover}
 @media(max-width:700px){.menu-photo-primary{object-position:58% center;opacity:.5}.menu-screen:before{background:linear-gradient(90deg,#09111cf2 0%,#0b1420d9 62%,#0b14209c 100%),linear-gradient(0deg,#09111ce8 0%,transparent 70%)}}
+
+
+/* Player creator: readable form controls and consistent placeholder contrast */
+#creator-screen .creator-form > label,
+#creator-screen .birthday-row > label{
+  color:#e7edf2;
+}
+#creator-screen .creator-form input:not([type="radio"]),
+#creator-screen .creator-form select{
+  color:#f3f6f8;
+  background:#202b36;
+  border:1px solid #536171;
+  caret-color:var(--lime);
+  color-scheme:dark;
+}
+#creator-screen .creator-form input::placeholder{
+  color:#9eabb8;
+  opacity:1;
+}
+#creator-screen .creator-form input:focus,
+#creator-screen .creator-form select:focus{
+  outline:2px solid #c6f36a88;
+  outline-offset:1px;
+  border-color:var(--lime);
+}
+#creator-screen .archetype-option{
+  color:#e8edf1;
+}
+#creator-screen .archetype-option small{
+  color:#aab6c2;
+}
+@media(max-width:600px){
+  #creator-screen .creator-form{gap:15px}
+  #creator-screen .archetype-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #creator-screen .birthday-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #creator-screen .creator-form input:not([type="radio"]),
+  #creator-screen .creator-form select{padding:12px 10px;font-size:14px}
+}
