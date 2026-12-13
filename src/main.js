@@ -162,75 +162,62 @@ function startMatch(){
  matchTurn();
 }
 function formatMatchTime(seconds){return String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0")}
+function liveCourtSvg(m,offense){
+ const blue=[[20,32],[35,22],[38,49],[22,68],[10,49]],red=[[80,32],[65,22],[62,49],[78,68],[90,49]];
+ const player=(p,i,team)=>'<g transform="translate('+p[0]+' '+p[1]+')"><ellipse cy="5" rx="3.5" ry="1.7" fill="#000" opacity=".3"/><circle cy="-2" r="3.2" fill="'+(team==="blue"?"#dce7bd":"#e7c2ad")+'" stroke="#fff" stroke-width=".65"/><path d="M-3.8 2Q-4 -1 0 -1Q4 -1 3.8 2L3 7H-3Z" fill="'+(team==="blue"?"#315a91":"#a83f45")+'" stroke="#fff" stroke-width=".45"/><text y="4.3" text-anchor="middle" font-size="2.8" font-weight="700" fill="#fff">'+(i===0?"★":i+1)+'</text></g>';
+ let shift=(m.pos%3)*1.5;
+ let home=blue.map((p,i)=>player([p[0]+(offense?shift:-shift),p[1]],i,"blue")).join("");
+ let away=red.map((p,i)=>player([p[0]+(offense?-shift:shift),p[1]],i,"red")).join("");
+ let ballX=offense?31+(m.pos%3)*3:69-(m.pos%3)*3,ballY=offense?48:48;
+ return '<svg class="full-court-svg" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Full basketball court with all ten players"><defs><linearGradient id="woodFloor" x2="0" y2="1"><stop stop-color="#c78e5e"/><stop offset="1" stop-color="#98603d"/></linearGradient><pattern id="woodGrain" width="12" height="8" patternUnits="userSpaceOnUse"><path d="M0 2H12M0 6H12" stroke="#75472e" stroke-opacity=".16" stroke-width=".35"/></pattern></defs><rect width="100" height="100" fill="url(#woodFloor)"/><rect width="100" height="100" fill="url(#woodGrain)"/><rect x="2" y="3" width="96" height="94" fill="none" stroke="#f8e6c6" stroke-width=".8"/><path d="M50 3V97M50 34A16 16 0 0 0 50 66M2 25H17V75H2M98 25H83V75H98" fill="none" stroke="#f8e6c6" stroke-width=".8"/><circle cx="50" cy="50" r="8" fill="none" stroke="#f8e6c6" stroke-width=".8"/><path d="M17 25Q38 50 17 75M83 25Q62 50 83 75" fill="none" stroke="#f8e6c6" stroke-width=".8"/><rect x="1" y="47" width="2" height="6" fill="#fff"/><rect x="97" y="47" width="2" height="6" fill="#fff"/>'+home+away+'<circle cx="'+ballX+'" cy="'+ballY+'" r="2" fill="#f3a23b" stroke="#4d2e16" stroke-width=".55"/><path d="M'+(ballX-1.3)+' '+ballY+'Q'+ballX+' '+(ballY-1.5)+' '+(ballX+1.3)+' '+ballY+'M'+ballX+' '+(ballY-1.5)+'V'+(ballY+1.5)+'" fill="none" stroke="#633b1b" stroke-width=".35"/></svg>';
+}
 function matchTurn(){
  let m=G.match;if(!m)return;
+ m.busy=false;
  if(m.formal&&m.pos>16){finishMatch();return}
  let offense=m.pos%2===1,s=G.stats;
- const attacks=[
-  ["Attack the gap","Beat the first defender and finish at the rim","attack"],
-  ["Create for a teammate","Draw help and find the open player","pass"],
-  ["Use a screen","Use the pick to create a clean advantage","screen"],
-  ["Pull up in space","Take the open mid-range look","reset"]
- ];
- const defenses=[
-  ["Stay in front","Force the ball-handler away from the middle","contain"],
-  ["Jump the passing lane","Read the next pass and disrupt it","intercept"],
-  ["Protect the paint","Help at the rim and contest the finish","protect"],
-  ["Call for a switch","Communicate and remove the mismatch","switch"]
- ];
+ const attacks=[["Attack the gap","Beat the first defender and finish at the rim","attack"],["Create for a teammate","Draw help and find the open player","pass"],["Use a screen","Use the pick to create a clean advantage","screen"],["Pull up in space","Take the open mid-range look","reset"]];
+ const defenses=[["Stay in front","Keep your matchup in front; force a contested shot","contain"],["Jump the passing lane","Read the passer and disrupt the ball","intercept"],["Protect the paint","Help at the rim without abandoning the corner","protect"],["Call for a switch","Communicate and take the ball-handler","switch"]];
  let opts=offense?attacks:defenses;
- let opponentLooks=["The guard rejects the screen and attacks the middle.","The ball swings to the wing; a cutter flashes behind the defence.","The opponent slows the play and tries to isolate your matchup.","A high screen creates a two-on-two decision.","The weak side shifts early, leaving a gap near the baseline."];
- let opponentStory=offense
-  ? ["Your team flows into half-court offence. Your defender is leaning on your strong hand.","A teammate calls for the ball as the defence loads toward you.","The defence changes its coverage. Read the space before committing.","The shot clock is winding down; your team needs a decisive action."][Math.floor(Math.random()*4)]
-  : opponentLooks[Math.floor(Math.random()*opponentLooks.length)];
+ let opponentLooks=["Their point guard uses a high screen and turns the corner.","The ball swings to the wing while a forward cuts behind your defence.","Their guard slows down and tries to isolate you one-on-one.","A high screen creates a mismatch on the right side.","The weak-side shooter drifts to the corner as the big rolls to the rim.","The opponent fakes a handoff and attacks the space behind it."];
+ let opponentStory=offense?["Your team settles into half-court offence. Your defender is leaning on your strong hand.","A teammate calls for the ball as the defence loads toward you.","The defence changes its coverage. Read the space before committing.","The shot clock is winding down; your team needs a decisive action."][Math.floor(Math.random()*4)]:opponentLooks[Math.floor(Math.random()*opponentLooks.length)];
  let stat=(label,val)=>'<span class="match-stat"><small>'+label+'</small><b>'+Math.round(val)+'</b></span>';
  let statPanel=offense?stat("FINISHING",s.finishing)+stat("PASSING",s.passing)+stat("FLAIR",s.flair)+stat("ENERGY",G.life.energy):stat("DEFENCE",s.defense)+stat("FITNESS",s.fitness)+stat("DISCIPLINE",s.discipline)+stat("ENERGY",G.life.energy);
  let title=m.arcMode==="national-final"?"National tournament final":m.arcMode==="prep-season"?"Westbridge prep game":"Pickup run";
- let clock= m.formal?formatMatchTime(Math.max(0,480-(m.quarterPossessions*120))):formatMatchTime(m.elapsed);
- let court='<div class="live-court '+(offense?"your-possession":"opponent-drive")+'"><div class="court-lines-live"></div><div class="live-player user-player"><i></i><b>YOU</b></div><div class="live-player teammate-player"><i></i><b>TEAMMATE</b></div><div class="live-player opponent-one"><i></i><b>GUARD</b></div><div class="live-player opponent-two"><i></i><b>HELP</b></div><div class="live-ball"></div><div class="court-hoop">◎</div><div class="court-overlay">'+(offense?"WESTBRIDGE IN POSSESSION":"OPPONENT POSSESSION")+'</div></div>';
+ let clock=m.formal?formatMatchTime(Math.max(0,480-(m.quarterPossessions*120))):formatMatchTime(m.elapsed);
+ let face=npcPortraitSvg("marcus");
+ let court='<div class="gameplay-scene"><div class="gym-backdrop"><span>WESTBRIDGE PREPARATORY</span><b>HOME COURT</b><i>◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉</i></div><div class="live-court '+(offense?"your-possession":"opponent-drive")+'">'+liveCourtSvg(m,offense)+'<div class="court-key"><span><i class="home-dot"></i> YOUR TEAM · 5</span><span><i class="away-dot"></i> OPPONENTS · 5</span></div></div><div class="court-dialogue"><div class="court-speaker-face">'+face+'</div><div><small>'+(offense?"ASSISTANT COACH · SIDELINE":"DEFENSIVE ASSIGNMENT · COACH")+'</small><b>'+(offense?"“Make the right read. Don't force it.”":"“See the ball and your man. Talk through the screen!”")+'</b><p>'+escape(opponentStory)+'</p></div></div></div>';
  modal(title+' · Q'+m.quarter+' · '+(offense?"OFFENCE":"DEFENCE"),
- '<div class="live-match-head"><div class="live-score"><small>YOUR TEAM</small><strong>'+m.score+'</strong></div><div class="live-clock"><small>QUARTER CLOCK</small><strong id="live-clock">'+clock+'</strong><span>Q'+m.quarter+' · 8:00 QUARTERS</span></div><div class="live-score"><small>OPPONENTS</small><strong>'+m.opp+'</strong></div></div>'+court+
- '<div class="match-log" id="live-log">'+escape(m.lastAction||"The teams settle into the next possession.")+'</div><p class="live-prompt">'+opponentStory+'</p><div class="match-stat-strip">'+statPanel+'</div><p class="match-read-label">'+(offense?"YOUR POSSESSION · MAKE THE READ":"DEFENSIVE POSSESSION · READ THEIR ACTION")+'</p><div id="match-options" class="choice-list"></div><p class="live-hint">'+(m.formal?"Four short possessions per quarter. The full game is represented by key moments, not every trip down the floor.":"Quick pickup run. First to 11, win by 2.")+' Energy affects execution, but fatigue will not suddenly make every option useless.</p>',"CHOICE-BASED BASKETBALL");
+ '<div class="live-match-head"><div class="live-score"><small>YOUR TEAM</small><strong>'+m.score+'</strong></div><div class="live-clock"><small>GAME CLOCK</small><strong id="live-clock">'+clock+'</strong><span>Q'+m.quarter+' · 8:00 QUARTERS</span></div><div class="live-score"><small>OPPONENTS</small><strong>'+m.opp+'</strong></div></div>'+court+
+ '<div class="match-log" id="live-log">'+escape(m.lastAction||"The teams settle into the next possession.")+'</div><div class="match-stat-strip">'+statPanel+'</div><p class="match-read-label">'+(offense?"YOUR POSSESSION · MAKE THE READ":"DEFENSIVE POSSESSION · CHOOSE YOUR ASSIGNMENT")+'</p><div id="match-options" class="choice-list"></div><p class="live-hint">'+(m.formal?"Four key moments per quarter. The full game is compressed into 16 decisions.":"Quick pickup run. First to 11, win by 2.")+' Your ratings and decisions shape the result.</p>',"CHOICE-BASED BASKETBALL");
  opts.forEach(o=>{let btn=document.createElement("button");btn.className="choice-btn";let formula=o[2]==="attack"?"Finishing + flair":o[2]==="pass"?"Passing + chemistry":o[2]==="screen"?"Passing + flair":o[2]==="reset"?"Shooting + discipline":o[2]==="contain"?"Defence + fitness":o[2]==="intercept"?"Defence + awareness":o[2]==="protect"?"Defence + strength":"Defence + communication";btn.innerHTML="<div>"+escape(o[0])+"<small>"+escape(o[1])+"</small><span class=\"action-cost\">KEY RATINGS: "+formula+"</span></div>";btn.onclick=()=>resolve(o[2]);$("match-options").appendChild(btn)});
 }
 function resolve(type){
- let m=G.match;if(!m||m.busy)return;m.busy=true;
+ let m=G.match;if(!m||m.busy)return;
  let offense=m.pos%2===1,s=G.stats,energy=G.life.energy,skill=0,ok=false,line="",pts=0;
+ const valid=offense?["attack","pass","screen","reset"]:["contain","intercept","protect","switch"];
+ if(!valid.includes(type)){m.busy=false;return}
+ m.busy=true;
  let fatigue=G.stats.stamina||70;
- let energyFactor=.78+(energy/100)*.22;
- let fatigueFactor=.84+(fatigue/100)*.16;
+ let energyFactor=.88+(energy/100)*.12;
+ let fatigueFactor=.9+(fatigue/100)*.1;
  if(offense){
   skill=type==="attack"?s.finishing*.58+s.flair*.27+s.fitness*.15:type==="pass"?s.passing*.72+G.career.chemistry*.28:type==="screen"?s.passing*.42+s.flair*.33+s.confidence*.25:s.shooting*.5+s.discipline*.3+s.flair*.2;
   let difficulty=SETTINGS.difficulty==="easy"?47:SETTINGS.difficulty==="hard"?59:53;
   ok=skill*energyFactor*fatigueFactor+Math.random()*28>difficulty;
-  if(ok){
-   pts=type==="reset"?(Math.random()<.25?3:2):2;m.score+=pts;
-   if(type==="attack"){m.playerPoints+=2;line="You turn the corner and finish at the rim. Two points."}
-   else if(type==="pass"){m.assists++;line="You pull the help defender in and find the open teammate. Assist."}
-   else if(type==="screen"){line="The screen creates a mismatch. Your teammate gets the finish."}
-   else{m.playerPoints+=pts;line="You rise in space and knock down the jumper."}
-  }else{
-   m.turnovers++;if(Math.random()<.28)m.opp+=2;
-   line=type==="attack"?"The help defender gets there. You cannot finish through the crowd.":type==="pass"?"The defence reads the pass and gets a hand on it.":type==="screen"?"They switch the screen and force a difficult look.":"The jumper comes up short under pressure.";
-  }
+  if(ok){pts=type==="reset"?(Math.random()<.25?3:2):2;m.score+=pts;if(type==="attack"){m.playerPoints+=2;line="You turn the corner and finish at the rim. Two points."}else if(type==="pass"){m.assists++;line="You draw the help defender and find the open teammate. Assist."}else if(type==="screen"){line="The screen creates a mismatch. Your teammate gets the finish."}else{m.playerPoints+=pts;line="You rise in space and knock down the jumper."}}
+  else{m.turnovers++;if(Math.random()<.28)m.opp+=2;line=type==="attack"?"The help defender gets there. You cannot finish through the crowd.":type==="pass"?"The defence reads the pass and gets a hand on it.":type==="screen"?"They switch the screen and force a difficult look.":"The jumper comes up short under pressure."}
  }else{
   skill=type==="contain"?s.defense*.62+s.fitness*.2+s.discipline*.18:type==="intercept"?s.defense*.48+s.flair*.24+s.confidence*.28:type==="protect"?s.defense*.7+s.fitness*.3:s.defense*.48+G.career.chemistry*.3+s.passing*.22;
   let difficulty=SETTINGS.difficulty==="easy"?49:SETTINGS.difficulty==="hard"?62:55;
   ok=skill*energyFactor*fatigueFactor+Math.random()*30>difficulty;
   if(ok){m.stops++;line=type==="contain"?"You stay in front and force a tough shot. Defensive stop.":type==="intercept"?"You anticipate the pass and break up the play. Stop.":type==="protect"?"You rotate across and contest at the rim. Stop.":"The switch is clean. Your team contains the mismatch. Stop."}
-  else{
-   let opponentPoints=Math.random()<.22?3:2;m.opp+=opponentPoints;
-   line=type==="intercept"?"They fake the pass and attack the space you left.":type==="contain"?"The guard gets a step and scores over the help.":type==="protect"?"The kick-out finds an open shooter.": "The late switch leaves a mismatch. They make you pay.";
-  }
+  else{let opponentPoints=Math.random()<.22?3:2;m.opp+=opponentPoints;line=type==="intercept"?"They fake the pass and attack the space you left.":type==="contain"?"The guard gets a step and scores over the help.":type==="protect"?"The kick-out finds an open shooter.":"The late switch leaves a mismatch. They make you pay."}
  }
- G.life.energy=clamp(G.life.energy-(m.formal?1.5:2.5));
- G.stats.stamina=clamp(G.stats.stamina-(m.formal?1.1:1.8));
- m.lastAction=line;m.elapsed+=m.formal?120:24;m.quarterPossessions++;
- m.pos++;soundEffect(offense&&ok?"swish":!offense&&ok?"cheer":"bounce");
- let court=$("modal-root").querySelector(".live-court");
- if(court){court.classList.add("play-"+type);court.style.transition="none";court.offsetHeight;court.style.transition="";}
- let log=$("live-log");if(log)log.textContent=line;
- let buttons=$("match-options");if(buttons)buttons.innerHTML='<span class="live-resolving">POSSESSION COMPLETE</span>';
+ G.life.energy=clamp(G.life.energy-(m.formal?0.65:1.5));
+ G.stats.stamina=clamp(G.stats.stamina-(m.formal?0.45:1));
+ m.lastAction=line;m.elapsed+=m.formal?120:24;m.quarterPossessions++;m.pos++;
+ soundEffect(offense&&ok?"swish":!offense&&ok?"cheer":"bounce");
  renderHud();
  setTimeout(()=>{
   if(!G.match)return;
@@ -240,16 +227,13 @@ function resolve(type){
    if(m.quarter>=4){finishMatch();return}
    let completed=m.quarter;m.quarter++;
    if(completed===2){G.life.energy=clamp(G.life.energy+7);G.stats.stamina=clamp(G.stats.stamina+5)}
-   let headline=completed===2?"HALFTIME": "END OF QUARTER "+completed;
-   let coachLine=completed===2
-    ?(m.score>=m.opp?"Coach catches your eye. “Good half. Stay composed — they will adjust.”":"Coach gathers the group. “Reset. We need better decisions and more communication.”")
-    :["Coach calls out the next matchup. The game is moving quickly.","Your teammates exchange a few words before the next quarter."][Math.floor(Math.random()*2)];
-   modal(headline,'<div class="match-score"><div><span>YOUR TEAM</span><strong>'+m.score+'</strong></div><div><span>AFTER Q'+completed+'</span><strong>'+completed+'/4</strong></div><div><span>OPPONENTS</span><strong>'+m.opp+'</strong></div></div><p class="live-prompt">'+coachLine+'</p><p class="empty-note">Energy '+Math.round(G.life.energy)+'% · Stamina '+Math.round(G.stats.stamina)+'%. The next quarter is ready.</p><button class="small-btn primary" id="quarter-continue">BACK TO THE COURT</button>',completed===2?"LOCKER ROOM · HALFTIME":"QUARTER BREAK");
-   $("quarter-continue").onclick=()=>matchTurn();
-   return;
+   let headline=completed===2?"HALFTIME":"END OF QUARTER "+completed;
+   let coachLine=completed===2?(m.score>=m.opp?"Coach catches your eye. “Good half. Stay composed — they will adjust.”":"Coach gathers the group. “Reset. We need better decisions and more communication.”"):["Coach calls out the next matchup. The game is moving quickly.","Your teammates exchange a few words before the next quarter."][Math.floor(Math.random()*2)];
+   modal(headline,'<div class="match-score"><div><span>YOUR TEAM</span><strong>'+m.score+'</strong></div><div><span>AFTER Q'+completed+'</span><strong>'+completed+'/4</strong></div><div><span>OPPONENTS</span><strong>'+m.opp+'</strong></div></div><div class="court-dialogue"><div class="court-speaker-face">'+npcPortraitSvg("marcus")+'</div><div><small>COACH · '+(completed===2?"HALFTIME TALK":"QUARTER BREAK")+'</small><b>'+escape(coachLine)+'</b><p>Energy '+Math.round(G.life.energy)+'% · Stamina '+Math.round(G.stats.stamina)+'%.</p></div></div><button class="small-btn primary" id="quarter-continue">BACK TO THE COURT</button>',completed===2?"LOCKER ROOM · HALFTIME":"QUARTER BREAK");
+   $("quarter-continue").onclick=()=>matchTurn();return;
   }
   matchTurn();
- },380);
+ },180);
 }
 function finishMatch(){
  let m=G.match,won=m.score>m.opp,lost=m.score<m.opp,draw=!won&&!lost;
