@@ -215,3 +215,135 @@ body{background:#0b1115;color:var(--text);overflow-x:hidden}
  .scene-caption h1{font-size:27px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.game-screen *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+
+/* MOBILE LAYOUT REPAIR — prevent grid children collapsing into narrow columns */
+@media (max-width: 850px) {
+  .game-screen { width:100%; min-width:0; overflow-x:hidden; }
+  .game-shell {
+    display:flex !important;
+    flex-direction:column !important;
+    width:100% !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    height:auto !important;
+    margin:0 !important;
+  }
+  .left-rail {
+    position:sticky !important;
+    top:0 !important;
+    z-index:45 !important;
+    display:flex !important;
+    flex:0 0 auto !important;
+    flex-direction:row !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    padding:7px 8px !important;
+    justify-content:space-between !important;
+    align-items:center !important;
+    overflow-x:auto !important;
+    border:0 !important;
+    border-bottom:1px solid #ffffff18 !important;
+  }
+  .left-rail>small { display:none !important; }
+  .rail-item {
+    display:flex !important;
+    flex:1 0 0 !important;
+    flex-direction:column !important;
+    justify-content:center !important;
+    align-items:center !important;
+    width:auto !important;
+    min-width:0 !important;
+    max-width:none !important;
+    height:48px !important;
+    padding:4px 2px !important;
+    white-space:nowrap !important;
+  }
+  .game-main {
+    display:block !important;
+    width:100% !important;
+    max-width:none !important;
+    min-width:0 !important;
+    margin:0 !important;
+    padding:15px 13px 30px !important;
+    overflow:visible !important;
+  }
+  .hud-strip {
+    width:100% !important;
+    min-width:0 !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+  .world-layout {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    gap:14px !important;
+    width:100% !important;
+    min-width:0 !important;
+  }
+  .scene-column, .world-sidebar, .story-panel, .scene-visual {
+    display:block;
+    width:100% !important;
+    max-width:none !important;
+    min-width:0 !important;
+  }
+  .scene-visual {
+    height:clamp(230px,58vw,360px) !important;
+    overflow:hidden !important;
+  }
+  .scene-caption, .scene-label { max-width:calc(100% - 28px) !important; }
+  .scene-caption h1 { max-width:100% !important; overflow-wrap:anywhere; }
+  .story-panel { padding:17px 15px !important; }
+  .story-panel>p { max-width:none !important; overflow-wrap:break-word !important; }
+  .npc-dialogue {
+    display:flex !important;
+    width:100% !important;
+    min-width:0 !important;
+    align-items:center !important;
+    gap:12px !important;
+  }
+  .npc-dialogue>div:last-child { min-width:0 !important; flex:1 1 auto !important; }
+  .npc-dialogue p { overflow-wrap:anywhere !important; }
+  .choice-heading {
+    display:flex !important;
+    width:100% !important;
+    flex-direction:row !important;
+    flex-wrap:wrap !important;
+    justify-content:space-between !important;
+    align-items:center !important;
+    gap:8px !important;
+  }
+  .choice-heading b, .choice-heading small { width:auto !important; max-width:100% !important; }
+  .choice-list {
+    display:grid !important;
+    width:100% !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:9px !important;
+  }
+  .choice-btn {
+    width:100% !important;
+    min-width:0 !important;
+    white-space:normal !important;
+    overflow-wrap:anywhere !important;
+  }
+  .world-sidebar {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:11px !important;
+  }
+  .world-sidebar>.side-card { width:100% !important; min-width:0 !important; }
+  .game-footer { padding:13px !important; }
+}
+@media (max-width: 480px) {
+  .game-topbar { position:relative !important; }
+  .game-main { padding:12px 10px 24px !important; }
+  .hud-strip { gap:7px !important; }
+  .hud-strip>div { min-width:0 !important; }
+  .scene-visual { height:235px !important; }
+  .story-panel { padding:14px 12px !important; }
+  .npc-avatar { flex:0 0 52px !important; width:52px !important; }
+  .choice-heading { align-items:flex-start !important; }
+  .choice-heading b { font-size:10px !important; }
+  .choice-heading small { font-size:7px !important; }
+}
