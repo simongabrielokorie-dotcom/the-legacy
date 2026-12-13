@@ -485,3 +485,30 @@ body{background:#0b1115;color:var(--text);overflow-x:hidden}
     gap:10px !important;
   }
 }
+
+/* Illustrated neighbourhood map */
+.district-map-wrap{width:100%;overflow:hidden;border:1px solid var(--line);border-radius:18px;background:#203632}
+.district-map-key{display:flex;justify-content:space-between;gap:12px;padding:12px 15px;color:#d9e5d7;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.district-map-key span:first-child{color:#d7f27d}
+.district-map-art{display:block;width:100%;height:auto;max-height:72vh}
+.map-road{fill:none;stroke:#c6b99b;stroke-width:42;stroke-linecap:round;stroke-linejoin:round;opacity:.95}
+.map-road-mark{fill:none;stroke:#f2e5c7;stroke-width:2;stroke-dasharray:12 12;opacity:.65}
+.map-river{fill:#315f72;stroke:#83b4b8;stroke-width:5}
+.map-parks path{fill:#416a4b;stroke:#8baa73;stroke-width:3}
+.map-street{fill:#e2d4b7;font:700 12px sans-serif;letter-spacing:2px;opacity:.8}
+.map-building{cursor:pointer;outline:none}
+.map-building rect,.map-building path{transition:filter .15s,stroke-width .15s}
+.map-building:hover,.map-building:focus{filter:brightness(1.2)}
+.map-building.is-current{filter:drop-shadow(0 0 9px #d7f27d)}
+.map-building text{fill:#fff0d4;font:700 12px sans-serif;paint-order:stroke;stroke:#17252a;stroke-width:3px;stroke-linejoin:round}
+.map-you-dot{fill:#d7f27d;stroke:#17252a;stroke-width:3}
+.social-post-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.social-post-option{display:grid;gap:7px;text-align:left;padding:15px;border:1px solid var(--line);border-radius:13px;background:var(--panel2);color:var(--text);cursor:pointer}
+.social-post-option b{font-size:12px;letter-spacing:.08em;color:var(--lime)}
+.social-post-option span{font-size:13px;line-height:1.4}
+.social-post-option small{font-size:11px;color:var(--muted);line-height:1.45}
+.known-person-head{display:flex;align-items:center;gap:12px;margin-bottom:12px;font-weight:800}
+.known-person-head small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.known-person-avatar{width:58px;height:64px;overflow:hidden;border-radius:10px;display:block;flex:none}
+.known-person-avatar svg{width:100%;height:100%}
+@media(max-width:600px){.district-map-key{font-size:9px}.social-post-options{grid-template-columns:1fr}.district-map-art{min-height:320px}}
