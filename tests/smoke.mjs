@@ -13,3 +13,7 @@ console.log("The Legacy smoke checks passed.");
 
 for(const token of ["const CONVERSATION_DATA","function relationshipKind","function rememberConversation","function resolveConversation","function handleInvitation","data-conversation-choice","data-invite-accept","PENDING INVITATIONS","usedTopics","lastConversation","RIVAL"]) assert.ok(js.includes(token),"missing Phase 3 social system: "+token);
 assert.ok(css.includes(".conversation-options"),"conversation UI styles missing");
+
+for(const token of ["const MAIN_STORY_SCENES","function storyProgress","function storyPanelContent","function playMainStoryScene","function evaluateMainStory","SOUTHSIDE CHRONICLES","main_opening","main_opportunity","main_conflict","main_evaluation","main_aftermath","trainingSessions","practiceSessions"]) assert.ok(js.includes(token),"missing Phase 4 storyline system: "+token);
+assert.ok(html.includes('data-panel="story"'),"story navigation missing");
+assert.ok(css.includes(".story-quest-hero"),"story quest UI styles missing");
