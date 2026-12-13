@@ -278,7 +278,7 @@ function refreshMatchHud(){
  const condition=$("match-condition");if(condition)condition.innerHTML=matchConditionHtml();
 }
 function addMatchPlay(m,message){
- const q=Math.min(4,Math.floor(m.elapsed/600)+1),remaining=600-(m.elapsed%600);
+ const q=Math.max(1,Math.min(4,Math.ceil(m.elapsed/600))),remaining=m.elapsed>0&&m.elapsed%600===0?0:600-(m.elapsed%600);
  const stamp="Q"+q+" · "+formatMatchTime(remaining);
  m.playByPlay=m.playByPlay||[];m.playByPlay.unshift({stamp,message});m.playByPlay=m.playByPlay.slice(0,8);m.lastAction=message;
 }
@@ -301,10 +301,9 @@ function simulatePossession(m,team){
   addMatchPlay(m,shooter.name+(three?" knocks down a three. ":" finishes for two. ")+(assist?"Assist: "+helper.name+".":"Unassisted basket.")+" "+(home?"Your team":"Opponents")+" +"+points+".");
  }else{
   const rebound=Math.random()<.76?defender:roster[Math.floor(Math.random()*5)];rebound.reb++;
-  if(home&&rebound.isUser)m.homeRoster[0].reb++;
   addMatchPlay(m,shooter.name+(three?" misses from deep. ":" can't convert inside. ")+rebound.name+" secures the rebound.");
  }
- if(Math.random()<.035){defender.blk++;if(home&&defender.isUser)m.stops++}
+ if(Math.random()<.035){defender.blk++;if(!home&&defender.isUser)m.stops++}
 }
 function simulateLiveSecond(m){
  m.elapsed++;
