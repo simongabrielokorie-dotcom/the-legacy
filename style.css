@@ -515,3 +515,6 @@ body{background:#0b1115;color:var(--text);overflow-x:hidden}
 
 /* Screen visibility must win over responsive layout overrides. */
 #menu-screen[hidden],#creator-screen[hidden],#game-screen[hidden]{display:none!important}
+
+/* Story-first discovery and phone/social UI */
+.contact-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.contact-row>p{flex-basis:100%;margin:0;color:#9eabb8;font-size:12px}.contact-row>small{color:#9eabb8;font-size:10px}.contact-row .small-btn{padding:7px 10px}.phone-message{overflow-wrap:anywhere}.phone-message .small-btn{margin:5px 5px 0 0}
