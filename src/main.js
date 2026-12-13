@@ -330,12 +330,11 @@ function startMatch(){
  let arcMode=G.flags.nextMatchMode||G.flags.arcMatchMode||"pickup";
  delete G.flags.nextMatchMode;
  let formal=arcMode==="national-final"||arcMode==="prep-season";
- G.match={pos:0,score:0,opp:0,playerPoints:0,assists:0,stops:0,turnovers:0,elapsed:0,nextDecisionAt:120,arcMode,formal,quarter:1,quarterPossessions:0,phase:"live",busy:false,paused:false,opponentStyle:"",lastAction:"Tip-off. Both teams are settling into the game.",playByPlay:[],timeouts:formal?2:0,opponentRating:Math.round(54+Math.random()*18),momentum:0,opponentStats:{shooting:0,finishing:0,passing:0,defense:0,physical:0}};
+ G.match={pos:1,score:0,opp:0,playerPoints:0,assists:0,stops:0,turnovers:0,elapsed:0,nextDecisionAt:150,arcMode,formal,quarter:1,quarterPossessions:0,phase:"live",busy:false,paused:false,opponentStyle:"",lastAction:"Tip-off. Both teams are settling into the game.",playByPlay:[],timeouts:formal?2:0,opponentRating:Math.round(54+Math.random()*18),momentum:0,opponentStats:{shooting:0,finishing:0,passing:0,defense:0,physical:0}};
  const o=G.match.opponentStats;Object.keys(o).forEach(k=>o[k]=Math.max(45,Math.min(82,G.match.opponentRating+Math.round(Math.random()*14-7))));
  makeMatchRoster(G.match);
  addMatchPlay(G.match,"TIP-OFF · "+G.match.homeRoster[0].name+" takes the floor against "+G.match.awayRoster[0].name+".");
  matchTurn();
- resumeMatchClock();
 }
 function formatMatchTime(seconds){return String(Math.floor(Math.max(0,seconds)/60)).padStart(2,"0")+":"+String(Math.max(0,seconds)%60).padStart(2,"0")}
 function liveCourtSvg(m,offense){
