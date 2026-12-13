@@ -11,7 +11,30 @@ function gameAudioStart(){
 function gameAudioStop(){if(gameAudioTimer){clearInterval(gameAudioTimer);gameAudioTimer=null}gameCrowdNodes.forEach(n=>{try{if(n.stop)n.stop();if(n.disconnect)n.disconnect()}catch(e){}});gameCrowdNodes=[]}
 let musicTimer=null,musicNodes=[],musicStep=0;
 function musicStop(){if(musicTimer){clearInterval(musicTimer);musicTimer=null}musicNodes.forEach(n=>{try{if(n.stop)n.stop();if(n.disconnect)n.disconnect()}catch(e){}});musicNodes=[]}
-function musicStart(){if(SETTINGS.music===false||document.hidden||musicTimer)return;let ac=audioReady();if(!ac)return;const chords=[[130.81,164.81,196],[110,130.81,164.81],[98,123.47,146.83],[110,138.59,164.81]],bass=[65.41,55,49,55],scale=[0,3,7,10,7,3,5,7];const note=(freq,dur,wave,gain,delay=0)=>{let o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;o.type=wave;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(gain*Math.max(.05,SETTINGS.volume??.35),t+.08);g.gain.setValueAtTime(gain*Math.max(.05,SETTINGS.volume??.35),t+dur*.65);g.gain.linearRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.04);musicNodes.push(o,g)};const bar=()=>{if(SETTINGS.music===false||document.hidden){musicStop();return}let c=chords[Math.floor(musicStep/4)%4],b=bass[Math.floor(musicStep/4)%4];c.forEach((f,i)=>note(f,1.8,"triangle",.018,i*.018));note(b,1.55,"sine",.07);note(b*2,.24,"sine",.025,.04);note(c[0]*Math.pow(2,scale[musicStep%8]/12),.34,"sine",.025,.38);if(musicStep%2===0){note(46,.13,"sine",.09,.02);note(1700,.035,"triangle",.012,.12)}musicStep++};bar();musicTimer=setInterval(bar,1900)}
+function musicStart(){
+ if(SETTINGS.music===false||document.hidden||musicTimer)return;
+ let ac=audioReady();if(!ac)return;
+ musicStop();musicStep=0;
+ const chords=[[130.81,164.81,196,233.08],[110,130.81,164.81,196],[98,123.47,146.83,174.61],[116.54,146.83,174.61,220]];
+ const melody=[392,349.23,329.63,293.66,329.63,261.63,293.66,329.63];
+ const add=(freq,dur,kind,level,delay=0,filterHz=1800)=>{
+  const t=ac.currentTime+delay,o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();
+  o.type=kind;o.frequency.setValueAtTime(freq,t);f.type="lowpass";f.frequency.value=filterHz;
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(level*Math.max(.04,SETTINGS.volume??.35),t+.45);
+  g.gain.setValueAtTime(level*Math.max(.04,SETTINGS.volume??.35),t+dur*.72);g.gain.linearRampToValueAtTime(.0001,t+dur);
+  o.connect(f);f.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.06);musicNodes.push(o,f,g);
+ };
+ const bar=()=>{
+  if(SETTINGS.music===false||document.hidden){musicStop();return}
+  const index=Math.floor(musicStep/4)%4, chord=chords[index];
+  chord.forEach((f,i)=>add(f,3.35,"sine",i===0?.025:.014,i*.035,950));
+  add(chord[0]/2,3.4,"sine",.025,0,500);
+  add(melody[musicStep%melody.length],1.45,"triangle",.014,.72,1250);
+  add(melody[(musicStep+2)%melody.length]*2,.65,"sine",.006,1.42,2200);
+  musicStep++;
+ };
+ bar();musicTimer=setInterval(bar,2400);
+}
 function syncMusicButton(){let b=$("menu-music-toggle");if(b){let on=SETTINGS.music!==false;b.setAttribute("aria-pressed",String(on));b.querySelector("span").textContent=on?"MUSIC ON":"MUSIC OFF"}}
 
 const ARCH={shooter:{shooting:12,finishing:-5,passing:2,defense:-4,flair:4,desc:"A dangerous perimeter threat. You move without the ball and punish space, but need to develop finishing and defense."},slasher:{shooting:-5,finishing:12,passing:1,defense:1,flair:5,desc:"You put pressure on the rim, attack gaps and finish through contact. Your outside shot needs work."},playmaker:{shooting:1,finishing:0,passing:12,defense:0,flair:7,desc:"You control tempo, see passing windows and make teammates better."},"all-around":{shooting:3,finishing:3,passing:3,defense:3,flair:3,desc:"A balanced foundation. No major advantage or weakness. Your choices define your identity."},defender:{shooting:-5,finishing:0,passing:1,defense:12,flair:2,desc:"You make life difficult for opponents with positioning, effort and physical defense."}};
