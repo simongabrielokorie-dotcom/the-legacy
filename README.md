@@ -10,7 +10,8 @@ The Legacy is an open-world, choice-driven basketball and life RPG. It is not an
 - Separate basketball attributes, stamina, academics, fitness, confidence and discipline.
 - Nine explorable district locations with travel time, contextual activities and character interactions.
 - In-game clock, calendar, daily recovery, school attendance, subject grades, training, work, cash and rest.
-- Choice-based basketball possessions where attributes, fatigue and team chemistry affect outcomes.
+- Choice-based basketball offense and defense possessions, with player box scores, fatigue and team chemistry affecting outcomes.
+- School attendance and grades affect academic eligibility for basketball opportunities; skipping school carries consequences.
 - Named NPCs with time-based daily availability, relationship scores, memory notes, phone messages and social posting.
 - Branching story scenes with meaningful dialogue choices and persistent consequences.
 - Daily schedule previews for school, team practice and community open gym.
