@@ -552,3 +552,28 @@ body{background:#0b1115;color:var(--text);overflow-x:hidden}
 
 /* Story chapters: cinematic dialogue, clear decisions and a readable quest journal */
 .story-scene-copy{line-height:1.75;margin-bottom:16px}.story-dialogue{margin:10px 0;padding:12px 14px;border-left:3px solid var(--lime);background:#ffffff08;border-radius:0 10px 10px 0}.story-dialogue b{display:block;color:var(--lime);font-size:10px;letter-spacing:.13em}.story-dialogue p{margin:6px 0 0;line-height:1.55;color:#e3e9e5}.story-choice-heading{margin:18px 0 8px;font-size:11px;letter-spacing:.12em;font-weight:900;color:var(--lime)}.story-choice-heading small{display:block;margin-top:5px;font-size:10px;letter-spacing:0;font-weight:500;color:#aab8b5}.story-choice .action-cost{color:#d8e6ae}.story-quest-hero .quest-route{margin-top:12px}
+
+/* Story-game basketball presentation: full five-on-five court, not token animations */
+.gameplay-scene{position:relative;margin:12px 0 15px;border:1px solid #536171;background:#101820;overflow:hidden}
+.gym-backdrop{height:66px;position:relative;display:flex;align-items:flex-start;justify-content:space-between;padding:10px 14px;background:linear-gradient(180deg,#172635,#263747 65%,#33414b);overflow:hidden}
+.gym-backdrop:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 9%,#dce7f1 9.2% 9.5%,transparent 9.7% 19%);opacity:.11}
+.gym-backdrop:after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;background:repeating-linear-gradient(90deg,#d9e0e6 0 2px,transparent 2px 48px);opacity:.18}
+.gym-backdrop span,.gym-backdrop b{position:relative;z-index:1;font:8px var(--mono);letter-spacing:1.5px;color:#d9e3eb}
+.gym-backdrop b{color:var(--lime)}
+.gym-backdrop i{position:absolute;left:0;right:0;bottom:5px;text-align:center;font-style:normal;letter-spacing:8px;font-size:12px;color:#c4d2df55;white-space:nowrap}
+.live-court{height:clamp(205px,34vw,285px);margin:0;border:0;border-top:1px solid #ffffff24;border-bottom:1px solid #ffffff24;background:#a36d46;overflow:hidden;position:relative}
+.full-court-svg{width:100%;height:100%;display:block}
+.court-key{position:absolute;left:10px;right:10px;bottom:8px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.court-key span{display:flex;align-items:center;gap:5px;padding:5px 7px;background:#101820d9;color:#f2f4f6;font:7px var(--mono);letter-spacing:.5px}
+.court-key i{display:inline-block;width:7px;height:7px;border-radius:50%}
+.home-dot{background:#315a91}.away-dot{background:#a83f45}
+.court-dialogue{display:flex;align-items:center;gap:12px;padding:11px 13px;background:linear-gradient(100deg,#202c38,#17212b);border-top:1px solid #ffffff20}
+.court-speaker-face{width:54px;height:60px;flex:0 0 54px;overflow:hidden;border:1px solid #687786;background:#293b4a}
+.court-speaker-face svg{display:block;width:100%;height:100%}
+.court-dialogue>div:last-child{min-width:0;display:grid;gap:4px}
+.court-dialogue small{font:8px var(--mono);letter-spacing:1px;color:var(--lime)}
+.court-dialogue b{font:600 12px var(--display);line-height:1.4;color:#f1f4f6}
+.court-dialogue p{font-size:10px;line-height:1.45;color:#aab7c3;margin:0}
+.live-player,.live-ball,.opponent-drive .opponent-one,.opponent-drive .opponent-two,.opponent-drive .live-ball,.opponent-drive .user-player{animation:none!important}
+.live-court:before,.live-court:after{display:none}
+@media(max-width:480px){.live-court{height:205px}.gym-backdrop{height:54px}.court-dialogue{padding:9px}.court-speaker-face{width:45px;height:52px;flex-basis:45px}.court-dialogue b{font-size:11px}}
