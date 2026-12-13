@@ -7,7 +7,8 @@
     "dev": "node server.js",
     "start": "node server.js",
     "build": "node tests/smoke.mjs",
-    "lint": "node tests/smoke.mjs"
+    "lint": "node tests/smoke.mjs",
+    "test": "node tests/smoke.mjs && node tests/stage1-saves.mjs && node tests/phase-basketball.mjs && node tests/phase-schedule.mjs && node tests/phase-npc-social.mjs && node tests/phase-story-arc1.mjs && node tests/phase-ui.mjs"
   },
   "dependencies": {
     "express": "^5.3.0"
